@@ -29,7 +29,11 @@
     "state"
   ],
   "rls": {
-    "create": false,
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "read": false,
     "update": false,
     "delete": false
