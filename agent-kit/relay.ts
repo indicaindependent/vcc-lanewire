@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
       if (!lanes.length) err = 'unknown lane';
       else if (lanes[0].wake === 'read_only') err = 'lane is read only';
       else if (typeof a.text !== 'string' || !a.text.trim() || a.text.length > MAX_TEXT) err = 'bad text';
-      else { const r = await sr.entities.LwInbox.create({ lane: a.lane, text: a.text, device_fp: dev.device_fp, device_label: dev.label ?? '', in_reply_to: typeof a.in_reply_to === 'string' ? a.in_reply_to.slice(0, 64) : '', sent_ts: pl.ts, handled: false }); result = { id: r.id }; }
+      else { const r = await sr.entities.LwInbox.create({ lane: a.lane, text: a.text, device_fp: dev.device_fp, device_label: dev.label ?? '', in_reply_to: typeof a.in_reply_to === 'string' ? a.in_reply_to.slice(0, 64) : '', sent_ts: pl.ts, handled: false, wake: lanes[0].wake ?? 'batched' }); result = { id: r.id }; }
     } else err = 'unknown action';
     const resp = { v: V, re: pl.nonce, ts: now, ok: !err, ...(err ? { error: err } : { result }) };
     return json({ jws: await sign(rk, resp) }, err ? 400 : 200);

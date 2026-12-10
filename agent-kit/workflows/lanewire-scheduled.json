@@ -1,0 +1,20 @@
+{
+  "name": "Lanewire scheduled check",
+  "description": "Every few hours, checks Scheduled check lanes and wakes the agent only if a message is waiting.",
+  "trigger": { "config": { "trigger_type": "scheduled", "cron_expression": "CRON_FROM_PROMPT", "timezone": "TIMEZONE_FROM_PROMPT" } },
+  "definition": {
+    "document": { "dsl": "1.0.0", "name": "lanewire_scheduled_check", "version": "1.0", "namespace": "base44" },
+    "do": [
+      { "count_waiting": { "call": "invoke_backend_function", "with": { "function_name": "lanewireCheck", "args": {} }, "then": "anything_waiting",
+          "x-base44": { "title": "Count waiting messages", "description": "No credits used" } } },
+      { "anything_waiting": { "switch": [
+          { "when": "${ (.count_waiting.waiting // 0) > 0 }", "then": "answer_lanes", "x-base44": { "title": "Something is waiting" } },
+          { "when": "${ true }", "then": "end" } ] } },
+      { "answer_lanes": {
+          "call": "invoke_superagent_step",
+          "with": { "message": "Lanewire scheduled check: ${ .count_waiting.waiting } message(s) are waiting, by lane: ${ .count_waiting.lanes }.\n\nHandle every unhandled LwInbox record outside Instant reply lanes, as Lanewire SKILL.md section 6 says: act on each, answer in its own lane with an LwOutbox record, then set handled to true.\nReply here in one short line." },
+          "then": "end",
+          "x-base44": { "title": "Answer the waiting messages" } } }
+    ]
+  }
+}

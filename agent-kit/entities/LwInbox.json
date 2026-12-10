@@ -22,6 +22,15 @@
     },
     "handled": {
       "type": "boolean"
+    },
+    "wake": {
+      "type": "string",
+      "enum": [
+        "wake_now",
+        "batched",
+        "read_only"
+      ],
+      "description": "Copied from the lane when the message arrives, so a workflow can react without a lookup"
     }
   },
   "required": [

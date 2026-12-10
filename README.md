@@ -32,9 +32,15 @@ Lanewire talks only to a backend function in your own app, at the address Base44
 for your Base44 login or tokens, and keeps well inside your plan's request limits.
 
 ## Plans and credits
-Works on every plan. The app's own traffic does not use your Superagent's message credits. Your agent uses one
-message credit whenever it reads or answers a lane, the same as a chat message. On Free, automatic checks run about
-every 15 minutes to stay inside the monthly call budget; you can always press "Check now".
+Works on every plan. In setup, one switch says whether your plan includes workflows:
+- **With workflows:** each lane is *Instant reply* (your agent wakes the moment you write and answers in a minute
+  or two), *Scheduled check* (your agent checks every few hours and answers everything waiting; it only wakes if
+  something is there) or *Updates only* (your agent posts, you read).
+- **Without workflows (Free):** lanes are *Answer when I ask* (press "Ask my agent to check" and paste one line
+  into your agent's chat) or *Updates only*.
+
+The app's own traffic does not use your Superagent's message credits. Your agent uses one message credit each time
+it wakes to read or answer, the same as a chat message.
 
 ## Install
 - **Windows 10/11:** `Lanewire-Setup-0.1.0.exe` (per-user, no admin). Check its SHA-256 against the release notes.

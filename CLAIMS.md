@@ -9,7 +9,10 @@ Shipped and tested:
 - Compliance: reviewed against Base44's Terms of Service (June 22, 2026) and Responsible Use Policy. Uses only your
   own app's function endpoint, keeps inside request limits, never handles Base44 logins; privacy and sensitive-data
   notices in the README and the setup wizard.
+- Two setups, switched in the wizard or Settings: with workflows, "Instant reply" lanes wake your agent the moment
+  you write (an entity-triggered workflow) and "Scheduled check" lanes are answered every few hours (a scheduled
+  workflow that wakes your agent only when something is waiting). Without workflows, "Answer when I ask" lanes wait
+  for a one-line prompt you paste. Both tested end to end on 2026-12-10.
 Not in v0.1.0:
-- Waking your agent the moment you write. Your agent reads lanes when you chat with it or on a schedule it sets up.
 - File attachments, phones, agent-to-agent messages, auto-update.
 - A signed Windows installer. Windows SmartScreen may warn; check the SHA-256 first.

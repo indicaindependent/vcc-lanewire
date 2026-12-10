@@ -16,9 +16,26 @@ STARTERS = [
 ]
 COLORS = ["#4ADE80", "#F5A524", "#60A5FA", "#C084FC", "#FB7185", "#2DD4BF", "#E5E7EB"]
 
-def _kit():
+def _kit(st=None):
+    """Where the agent downloads the setup kit. Settings > Advanced can point at a test copy (address + SHA-256)."""
     k = json.loads((Path(__file__).resolve().parents[1] / "kit.json").read_text())
-    return os.environ.get("LANEWIRE_KIT_URL", k["skill_url"]), os.environ.get("LANEWIRE_KIT_SHA", k["skill_sha256"])
+    url = (st.get("kit_url") if st else None) or os.environ.get("LANEWIRE_KIT_URL") or k["skill_url"]
+    sha = (st.get("kit_sha") if st else None) or os.environ.get("LANEWIRE_KIT_SHA") or k["skill_sha256"]
+    return url, sha
+
+def _local_tz():
+    try:
+        import tzlocal; return str(tzlocal.get_localzone())
+    except Exception:
+        pass
+    try:
+        p = Path("/etc/timezone")
+        if p.exists(): return p.read_text().strip()
+        link = os.path.realpath("/etc/localtime")
+        if "zoneinfo/" in link: return link.split("zoneinfo/", 1)[1]
+    except Exception:
+        pass
+    return ""
 
 class Api:
     def __init__(self, home: Path | None = None):
@@ -54,7 +71,9 @@ class Api:
                 "monthly_cap": int(self.st.get("monthly_cap", 3000)), "interval": int(self.st.get("interval", 300)),
                 "last_sync": int(last) if last else None, "busy_until": int(self.st.get("busy_until", "0") or 0),
                 "theme": self.st.get("theme", "dark"), "key_storage": self.st.get("key_storage", "keyring"),
-                "notify": self.st.get("notify", "off")}
+                "notify": self.st.get("notify", "off"), "plan": self.st.get("plan", "free"),
+                "hours": int(self.st.get("hours", 4)), "tz": self.st.get("tz", "") or _local_tz(),
+                "kit_custom": bool(self.st.get("kit_url")), "setup_dirty": self.st.get("setup_dirty", "0") == "1"}
     def messages(self, lane):
         rows = self.st.db.execute("select id,dir,kind,text,question_id,choices,created,read from msg where lane=? order by created", (lane,)).fetchall()
         answered = {r[0] for r in self.st.db.execute("select in_reply_to from queue where in_reply_to != ''").fetchall()}
@@ -70,8 +89,10 @@ class Api:
         return out
 
     # ---- wizard
-    def wizard_starters(self): return {"starters": STARTERS, "colors": COLORS, "keyring": keyring_available()}
-    def wizard_save(self, lanes, label):
+    def wizard_starters(self): return {"starters": STARTERS, "colors": COLORS, "keyring": keyring_available(),
+                                       "plan": self.st.get("plan", "free"), "hours": int(self.st.get("hours", 4)),
+                                       "tz": self.st.get("tz", "") or _local_tz() or "America/New_York"}
+    def wizard_save(self, lanes, label, plan="free", hours=4, tz=""):
         clean = []
         for l in lanes[:8]:
             name = str(l.get("name", "")).strip()[:40]; purpose = str(l.get("purpose", "")).strip()[:120]
@@ -81,8 +102,33 @@ class Api:
                           "wake": l.get("wake") if l.get("wake") in ("wake_now", "batched", "read_only") else "batched"})
         if not clean: return {"ok": False, "error": "Add at least one lane."}
         label = (str(label).strip() or "My computer")[:40]
+        plan = plan if plan in ("free", "workflows") else "free"
+        if plan == "free":  # Instant reply needs workflows; on Free those lanes wait until the owner asks.
+            for l in clean:
+                if l["wake"] == "wake_now": l["wake"] = "batched"
+        r = self._set_plan(plan, hours, tz)
+        if not r["ok"]: return r
         self.st.set("lanes", json.dumps(clean)); self.st.set("label", label)
         return {"ok": True, "prompt": self.prompt("connect")}
+    def _set_plan(self, plan, hours, tz):
+        from ..prompts import HOURS
+        try: hours = int(hours)
+        except Exception: hours = 4
+        if hours not in HOURS: return {"ok": False, "error": "Pick how often the scheduled check runs."}
+        tz = (str(tz).strip() or _local_tz() or "America/New_York")[:64]
+        try:
+            from zoneinfo import ZoneInfo; ZoneInfo(tz)
+        except Exception:
+            return {"ok": False, "error": f'"{tz}" is not a time zone name, for example America/New_York.'}
+        self.st.set("plan", plan); self.st.set("hours", str(hours)); self.st.set("tz", tz)
+        return {"ok": True}
+    def change_setup(self, lanes, plan, hours, tz):
+        """From Settings or a lane edit: save locally, then hand back the prompt the agent needs to match."""
+        r = self.wizard_save(lanes, self.st.get("label", "My computer"), plan, hours, tz)
+        if not r["ok"]: return r
+        self.st.set("setup_dirty", "1")
+        return {"ok": True, "prompt": self.prompt("change_setup")}
+    def setup_done(self): self.st.set("setup_dirty", "0"); return {"ok": True}
     def connect(self, card_text):
         try: f = card.parse(card_text)
         except ValueError as e: return {"ok": False, "error": str(e)}
@@ -139,9 +185,11 @@ class Api:
     # ---- prompts, doctor, settings
     def prompt(self, kind, lane=None, what="", when=""):
         lanes = json.loads(self.st.get("lanes", "[]")); label = self.st.get("label", "My computer")
-        jwk = proto.pub_jwk(self._key().public_key()); fp = proto.thumbprint(jwk); url, sha = _kit()
-        if kind == "connect": return prompts.connect(lanes, fp, json.dumps(jwk, separators=(",", ":")), label, url, sha)
-        if kind == "change_lanes": return prompts.change_lanes(lanes)
+        jwk = proto.pub_jwk(self._key().public_key()); fp = proto.thumbprint(jwk); url, sha = _kit(self.st)
+        plan, hours, tz = self.st.get("plan", "free"), int(self.st.get("hours", 4)), self.st.get("tz", "") or _local_tz() or "America/New_York"
+        if kind == "connect": return prompts.connect(lanes, fp, json.dumps(jwk, separators=(",", ":")), label, url, sha, plan, hours, tz)
+        if kind in ("change_setup", "change_lanes"): return prompts.change_setup(lanes, plan, hours, tz)
+        if kind == "check_now": return prompts.check_now()
         if kind == "teach":
             l = next((x for x in lanes if x["name"] == lane), lanes[0] if lanes else None)
             return prompts.teach(l, what or "<what you want here>", when or "<when>") if l else ""
@@ -168,5 +216,14 @@ class Api:
         if key in allowed and value in allowed[key]: self.st.set(key, value)
         elif key == "monthly_cap" and str(value).isdigit() and 100 <= int(value) <= 100000: self.st.set(key, str(int(value))); self._client = None
         elif key == "interval" and str(value).isdigit() and 60 <= int(value) <= 3600: self.st.set(key, str(int(value)))
+        elif key == "kit":  # Advanced: a test copy of the setup kit, "<https address> <sha256>", or "" to reset
+            v = str(value).strip()
+            if not v: self.st.set("kit_url", ""); self.st.set("kit_sha", "")
+            else:
+                parts = v.split()
+                import re
+                if len(parts) != 2 or not parts[0].startswith("https://") or not re.fullmatch(r"[0-9a-f]{64}", parts[1]):
+                    return {"ok": False, "error": "Paste the kit address, a space, then its 64-character SHA-256."}
+                self.st.set("kit_url", parts[0]); self.st.set("kit_sha", parts[1])
         else: return {"ok": False, "error": "Not a valid setting."}
         return {"ok": True}

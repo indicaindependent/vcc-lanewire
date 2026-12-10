@@ -58,3 +58,20 @@ pre.prompt{white-space:pre-wrap;word-break:break-word;background:var(--bg);borde
 .tile{font:inherit;color:var(--text);text-align:left;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--lc);border-radius:var(--r);padding:14px 16px;cursor:pointer}
 .tile:hover{background:var(--panel2)}.last{font-size:14px;line-height:1.45;color:var(--text)}.last .meta{font-size:12px;color:var(--muted);margin-top:6px}
 .lbl{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.lanecard{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--lc);border-radius:var(--r);padding:14px 16px;margin-bottom:12px;max-width:820px}
+.lanerow2{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+fieldset.modes{border:0;padding:0;margin:12px 0 8px;display:grid;gap:8px}
+fieldset.modes legend{font-size:13px;color:var(--muted);margin-bottom:6px;padding:0}
+.mode{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;margin:0;color:var(--text);font-size:14px}
+.mode.on{border-color:var(--accent);background:var(--panel2)}
+.mode input{width:auto;margin-top:3px;accent-color:var(--accent)}
+.mode small{display:block;color:var(--muted);margin-top:2px;line-height:1.45;font-size:13px}
+.switchrow{display:flex;gap:14px;align-items:flex-start}
+.switch{flex:none;width:52px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);position:relative;cursor:pointer;padding:0}
+.switch .knob{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted)}
+.switch[aria-checked=true]{background:var(--accent);border-color:var(--accent)}
+.switch[aria-checked=true] .knob{left:25px;background:var(--onaccent)}
+.switchlbl{margin:0;color:var(--text);font-size:15px;cursor:pointer}.switchlbl small{display:block;color:var(--muted);font-size:13px;margin-top:3px;line-height:1.45}
+.modetag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;border:1px solid var(--line);color:var(--text);margin-right:4px}
+.card.ask{border-color:var(--gold)}
+details.card summary{cursor:pointer;font-weight:600}
