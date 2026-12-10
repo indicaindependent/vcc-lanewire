@@ -1,28 +1,136 @@
-# Lanewire
-**Two-way lanes for your Base44 Superagent.** VCC-002, from VCC on discord.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
+  <img src="docs/assets/banner-dark.svg" alt="Lanewire: two-way lanes for your Base44 Superagent. VCC-002, VCC on discord, open source, Apache-2.0." width="100%">
+</picture>
 
-> Status: v0.3.1 in testing. Not released yet.
+<p align="center">
+  <b>Talk to your Superagent from your desktop, in lanes you name yourself.</b><br>
+  Set it up once with one copy-paste. After that, just talk.
+</p>
 
-Lanewire gives you a few labelled lanes between your computer and your Superagent. Your agent posts updates and
-questions into a lane, and you answer in it, from a small window on your desktop. You name the lanes yourself:
-"Approvals", "Daily brief", "My app", whatever you want to hear about.
+<p align="center">
+  <code>v0.3.1</code> test build &nbsp;.&nbsp; Windows 10/11 and Linux &nbsp;.&nbsp; Apache-2.0 &nbsp;.&nbsp; no telemetry, ever &nbsp;.&nbsp; a VCC release
+</p>
 
-Setup is the only copy-paste. The app writes a prompt; you paste it into your Superagent's chat; it replies with a
-short Connection card; you paste that back. After that, lane changes, the Automation Genie and your agent's answers
-all travel through your lanes. You paste again only if setup itself changes (an upgrade, re-pairing, revoking a
-computer). **No secret ever goes through a chat or a browser.** Only public keys cross.
+<p align="center">
+  <img src="docs/screens/home.png" alt="Lanewire home screen: four lanes (Approvals, Daily brief, My app, Research) with the latest message in each, and three automations below" width="88%">
+</p>
+
+> **Status: test build, not released yet.** Everything marked shipped below has been run for real; everything
+> else says so. The full line-by-line record is in [CLAIMS.md](CLAIMS.md).
+
+## What it does
+
+Your Superagent is great in its own chat. Lanewire gives it a **desk on your computer**: a small window with a
+few labelled lanes, like "Approvals", "Daily brief" or "My app". Your agent posts updates and questions into a
+lane. You answer in the same lane, with one click when it asks a yes or no question.
+
+- **Lanes you name.** Each one has a purpose, a colour and a rule for how your agent handles it.
+- **One-click answers.** When your agent needs you, the lane turns gold and shows the choices as buttons.
+- **No copy-paste after setup.** Lane changes, new automations and health checks travel through the app's own lane.
+- **No secrets in chat, ever.** Only public keys cross, once, at setup.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screens/lane.png" alt="The Approvals lane: the agent asks to approve a $24 refund, with Approve, Decline and Ask me later buttons"></td>
+    <td width="50%"><img src="docs/screens/light-home.png" alt="The home screen in the light theme"></td>
+  </tr>
+  <tr>
+    <td><sub>Your agent asks, you answer with one click.</sub></td>
+    <td><sub>Light and dark themes. Contrast measured at 5.4:1 or better.</sub></td>
+  </tr>
+</table>
 
 ## How it works
-- Your agent installs a small relay in its own app, plus ten locked tables. Its own tools cannot read the keys.
-- Your computer makes its own key and keeps it in the system keyring (Windows Credential Manager).
-- Every message is signed. The relay refuses anything unsigned, forged, tampered with, replayed or stale.
-- After pairing, the app tests your agent's relay 12 ways before it saves anything.
-- Messages are stored in your Base44 app and on your computer. Lanewire itself collects nothing: no telemetry, ever.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/how-it-works-light.svg">
+  <img src="docs/assets/how-it-works-dark.svg" alt="Diagram: your computer sends signed messages to a relay in your own Base44 app, which wakes your Superagent; answers come back the same way" width="100%">
+</picture>
+
+1. **Setup.** The app writes one prompt. You paste it into your Superagent's chat. Your agent installs a small
+   relay in its own app, plus ten locked tables, then replies with a short Connection card. You paste that back.
+2. **Pairing.** Your computer makes its own key and keeps it in the system keyring (Windows Credential Manager).
+   The app pins your relay's key and tests it twelve ways before it saves anything.
+3. **Talking.** Every message is signed. Your agent wakes when there is work, answers in the lane, and goes back
+   to sleep. You paste again only if setup itself changes: an upgrade, re-pairing, or revoking a computer.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/lane-modes-light.svg">
+  <img src="docs/assets/lane-modes-dark.svg" alt="Three kinds of lane: Instant reply, Check every few hours, Updates only" width="100%">
+</picture>
+
+## Automation Genie
+
+Your first automation, one plain question per screen. Pick a starter (get data from an app, a morning summary,
+tell me when something changes, or your own idea), say when it should run and which lane gets the results, then
+press **Send to my agent**. Your agent builds it, runs one test that posts in your lane, and reports back.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screens/genie-when.png" alt="Automation Genie: choosing when an automation runs, with a repeat menu and a time picker in the user's time zone"></td>
+    <td width="50%"><img src="docs/screens/genie.png" alt="Automation Genie: a list of automations with Run now, Explain it, Fix it, Pause and Remove buttons"></td>
+  </tr>
+  <tr>
+    <td><sub>Schedules come from a menu. No cron to type.</sub></td>
+    <td><sub>Run now, Explain it, Fix it, Pause and Remove: one click each.</sub></td>
+  </tr>
+</table>
+
+Scheduled automations run on the **Lanewire clock**: one workflow in your agent that checks every 15 minutes as
+plain code and wakes your agent only when something is due. Runs land within 15 minutes of the time you pick.
+Lanewire never runs automations itself and never handles logins: anything your agent needs to connect, you
+connect in your agent's own settings.
+
+## Security
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/relay-checks-light.svg">
+  <img src="docs/assets/relay-checks-dark.svg" alt="The twelve relay checks Lanewire runs at every pairing, all required to pass" width="100%">
+</picture>
+
+- **Signed both ways.** Protocol lw1: ES256 signatures over every request and answer, a fresh nonce each time, a
+  5-minute window, and device revocation. Spec: [docs/protocol.md](docs/protocol.md).
+- **Locked tables.** Your agent's own tools cannot read the keys. Schedules are append-only: your agent can add
+  one but never quietly edit or delete one.
+- **Nothing collected.** Messages live in your Base44 app and on your computer. Lanewire has no server of its own
+  and sends no telemetry.
+- **Found a problem?** See [SECURITY.md](SECURITY.md).
+
+## Where it stands
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/status-light.svg">
+  <img src="docs/assets/status-dark.svg" alt="Release status for 0.3.1: pairing, instant reply on a paid plan, Automation Genie, no copy-paste after setup and the Windows installer are shipped; the Lanewire clock and Check every few hours lanes are in testing; instant reply on a Free plan is unverified; code signing and private security reports are not done yet" width="100%">
+</picture>
+
+## Install
+
+| | |
+|---|---|
+| **Windows 10/11** | `Lanewire-Setup-0.3.1.exe`, per-user, no admin. Check it with `certutil -hashfile Lanewire-Setup-0.3.1.exe SHA256` against `SHA256SUMS.txt`. The installer is not code-signed yet, so SmartScreen may warn. Command line: `lanewire-cli.exe` in the same folder. |
+| **Linux** | From source: `pip install ".[gui]"` in this folder, then `lanewire`. Without a desktop: `lanewire hello-agent`, `connect`, `sync`, `inbox`, `send`, `doctor`. |
+
+Then open the app and follow the five-step setup.
+
+<p align="center">
+  <img src="docs/screens/setup-lanes.png" alt="Setup wizard, step 2: naming lanes and choosing how the agent handles each one" width="70%">
+</p>
+
+## Plans and credits
+
+The app's own traffic does not use your Superagent's message credits. **Your agent uses message credits each
+time it wakes** to read or answer, the same as a chat message. That is why lanes have three modes: *Instant
+reply* for things that can't wait, *Check every few hours* to batch the rest, *Updates only* when you just want
+to read. Free plans run workflows too, within their daily and monthly credits. If your agent's plan refuses the
+instant-reply workflow, the Connection card says so and the clock answers those lanes within about 25 minutes.
 
 ## Privacy and Base44's terms
+
 Lane messages live in your Base44 app, so Base44's [Terms of Service](https://base44.com/about-us/legal/terms-of-service)
 and [Responsible Use Policy](https://base44.com/about-us/legal/responsible-use) apply to them, as to anything else
 in your account. In particular:
+
 - On every plan except Enterprise, Base44 says app data can be used to train AI models, with no opt-out
   ([Privacy and security](https://docs.base44.com/Community-and-support/Privacy-and-security)).
 - Base44 may access Superagent data for support and security.
@@ -31,51 +139,35 @@ in your account. In particular:
 
 Lanewire talks only to a backend function in your own app, at the address Base44 gives every function for
 "webhooks and external integrations". It never calls Base44's internal APIs, never reads your chats, never asks
-for your Base44 login or tokens, and keeps well inside your plan's request limits.
+for your Base44 login or tokens, and keeps well inside your plan's request limits. The one other address it
+contacts is badge.osintnet.uk, and only while you have the About panel open.
 
-## Plans and credits
-Setup installs two workflows in your agent, so it answers on its own: *instant reply*, and the *Lanewire clock*.
-The clock runs every 15 minutes as plain code and wakes your agent only when something is due: a scheduled
-automation, a "Check every few hours" lane with messages waiting, or an Instant reply message nobody answered.
-Your agent can't create workflows from a background run, so the Genie's schedules are stored as data and the clock
-runs them, within 15 minutes of the time you pick.
-Each lane is *Instant reply* (your agent wakes the moment you write and answers in a minute or two), *Check every
-few hours* (cheaper: your agent reads the lane on a schedule, waking only if something is waiting) or *Updates
-only* (your agent posts, you read). Free plans run workflows too, within their daily and monthly credits. If your
-agent's plan refuses the instant-reply workflow, the Connection card says so and the clock answers those lanes
-within about 25 minutes.
+## In this repository
 
-The app's own traffic does not use your Superagent's message credits. Your agent uses message credits each time it
-wakes to read or answer, the same as a chat message.
+| Path | What it is |
+|---|---|
+| [`app/lanewire/`](app/lanewire) | The desktop app and command line (Python) |
+| [`agent-kit/`](agent-kit) | What your agent installs: `SKILL.md`, `relay.ts`, the clock, table definitions, `MANIFEST.sha256` |
+| [`docs/protocol.md`](docs/protocol.md) | The wire protocol, lw1 |
+| [`tests/`](tests) | Offline tests, run on Linux and on the Windows build |
+| [`release/`](release) | Release notes as VCC NFOs (CP437 `.nfo` plus a UTF-8 copy) and checksums |
+| [`tools/`](tools) | Rebuilds this page's artwork and the demo profile used for the screenshots |
+| [`CLAIMS.md`](CLAIMS.md) | What is shipped and what is not, with evidence and limits |
 
-## Install
-- **Windows 10/11:** `Lanewire-Setup-0.3.1.exe` (per-user, no admin). Check its SHA-256 against the release notes.
-  The command line is `lanewire-cli.exe` in the same folder.
-- **Linux:** `pipx install "lanewire[gui]"`, then `lanewire`. Without a desktop: `lanewire hello-agent`, `connect`,
-  `sync`, `inbox`, `send`, `doctor`.
+## A VCC release
 
-## Files
-- `agent-kit/` what your agent installs: `SKILL.md`, `relay.ts`, the table definitions, `MANIFEST.sha256`
-- `app/lanewire/` the desktop app and command line
-- `docs/protocol.md` the wire protocol, lw1
-- `CLAIMS.md` what is shipped and what is not, line by line
+Lanewire is **VCC-002**, the second release from **VCC on discord**. VCC borrows the craft of the old release
+scene (group tags, NFOs, greets, friendly rivalry) and keeps everything else legal and open: real source, real
+licences, checksums you can verify, and claims you can test. Every release ships an NFO. This one's is in
+[`release/0.3.1/`](release/0.3.1), best viewed in an NFO viewer with a CP437 font.
 
-Lanewire is not made by, endorsed by or affiliated with Base44 or Wix. "Base44" and "Superagent" are Base44's
-names, used here only to say what Lanewire works with. Licence: Apache-2.0. Third-party parts: see NOTICE.
+```
+VCC // ship it again.
+```
 
-## Automation Genie
+---
 
-A guided walk-through for your first automation, one plain question per screen: pick a starter
-(get data from an app, a morning summary, tell me when something changes, or your own idea), say when
-it should run and which lane the results go to, then press Send to my agent. The request travels through
-the app's own lane, "Lanewire"; your agent builds it, runs one test that posts in your lane, and reports
-back. The app reads the result on its own. Run now, Explain it, Fix it, Pause/Resume and Remove work the
-same way: one click, no copying. Lanewire never runs automations itself and never handles logins:
-anything your agent needs to connect, you connect in your agent's own settings. Every run that wakes
-your agent uses message credits.
-
-## About
-
-The small "i" next to the status line opens About. It shows the Indica Independent Media badge, which
-loads from badge.osintnet.uk only while that panel is open (a saved copy is used if you're offline).
-That is the only time Lanewire contacts anything other than your own Base44 app.
+<sub>Lanewire is not made by, endorsed by or affiliated with Base44 or Wix. "Base44" and "Superagent" are Base44's
+names, used here only to say what Lanewire works with. Licence: [Apache-2.0](LICENSE). Third-party parts: see
+[NOTICE](NOTICE). Screenshots show made-up demo data. Built by
+[Indica Independent Media](https://github.com/indicaindependent).</sub>
