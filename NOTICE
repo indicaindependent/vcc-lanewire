@@ -1,0 +1,14 @@
+Lanewire
+Copyright 2026 Indica Independent Media. Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Lanewire is not made by, endorsed by or affiliated with Base44 or Wix.com Ltd. "Base44" and "Superagent" are
+names of Base44 (Wix.com Ltd.), used only to describe what Lanewire works with. No Base44 logo is used.
+
+Third-party software shipped in the Windows build, each under its own licence:
+- pywebview (BSD-3-Clause) https://github.com/r0x0r/pywebview
+- cryptography (Apache-2.0 or BSD-3-Clause) https://github.com/pyca/cryptography
+- keyring (MIT) https://github.com/jaraco/keyring
+- pythonnet (MIT) https://github.com/pythonnet/pythonnet
+- Python (PSF License) https://www.python.org
+- Microsoft Edge WebView2 runtime is part of Windows and is not shipped here.
+Build tools, not shipped: PyInstaller (GPL-2.0 with bootloader exception), NSIS (zlib/libpng).

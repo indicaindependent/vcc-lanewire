@@ -15,7 +15,21 @@ Connection card; you paste that back. **No secret ever goes through a chat or a 
 - Your computer makes its own key and keeps it in the system keyring (Windows Credential Manager).
 - Every message is signed. The relay refuses anything unsigned, forged, tampered with, replayed or stale.
 - After pairing, the app tests your agent's relay 12 ways before it saves anything.
-- Messages stay in your Base44 app and on your computer. No telemetry, ever.
+- Messages are stored in your Base44 app and on your computer. Lanewire itself collects nothing: no telemetry, ever.
+
+## Privacy and Base44's terms
+Lane messages live in your Base44 app, so Base44's [Terms of Service](https://base44.com/about-us/legal/terms-of-service)
+and [Responsible Use Policy](https://base44.com/about-us/legal/responsible-use) apply to them, as to anything else
+in your account. In particular:
+- On every plan except Enterprise, Base44 says app data can be used to train AI models, with no opt-out
+  ([Privacy and security](https://docs.base44.com/Community-and-support/Privacy-and-security)).
+- Base44 may access Superagent data for support and security.
+- **Don't send card numbers, health records, passwords or other sensitive data through a lane.** Base44's terms
+  don't allow that kind of data without a separate written agreement with Base44.
+
+Lanewire talks only to a backend function in your own app, at the address Base44 gives every function for
+"webhooks and external integrations". It never calls Base44's internal APIs, never reads your chats, never asks
+for your Base44 login or tokens, and keeps well inside your plan's request limits.
 
 ## Plans and credits
 Works on every plan. The app's own traffic does not use your Superagent's message credits. Your agent uses one
@@ -34,4 +48,5 @@ every 15 minutes to stay inside the monthly call budget; you can always press "C
 - `docs/protocol.md` the wire protocol, lw1
 - `CLAIMS.md` what is shipped and what is not, line by line
 
-Not affiliated with Base44. "Superagent" is Base44's name for its agents. Licence: Apache-2.0.
+Lanewire is not made by, endorsed by or affiliated with Base44 or Wix. "Base44" and "Superagent" are Base44's
+names, used here only to say what Lanewire works with. Licence: Apache-2.0. Third-party parts: see NOTICE.

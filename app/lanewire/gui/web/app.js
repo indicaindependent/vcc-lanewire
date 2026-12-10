@@ -60,7 +60,11 @@ async function wizard(m) {
   if (step === 0) {
     m.innerHTML = head + `<h1>Welcome to Lanewire</h1><p class="sub">Lanewire gives you a few labelled, two-way lanes with your Base44 Superagent. A lane is a line between you and your agent for one subject. Your agent posts into it; you answer in it. Name one for each thing you want to hear about.</p>
       <div class="card"><p>Setup takes about five minutes: name your lanes, copy one prompt into your agent's chat, then paste its short answer back here. Nothing secret is ever typed, pasted or shown: only public keys cross over.</p>
-      <button class="btn primary" id="n">Start</button></div>`;
+      <h2>Before you start</h2>
+      <p class="sub" style="margin-bottom:10px">Lane messages are stored in your Base44 app, so Base44's terms apply to them. On every plan except Enterprise, Base44 can use app data to train AI models, with no opt-out, and Base44 may access Superagent data for support and security.</p>
+      <p class="sub"><b>Don't send card numbers, health records, passwords or other sensitive data through a lane.</b> Base44's terms don't allow that without a separate agreement with them.</p>
+      <p class="sub" style="font-size:13px">Lanewire is not made by or affiliated with Base44. Base44 and Superagent are Base44's names.</p>
+      <button class="btn primary" id="n">I understand, start</button></div>`;
     $("#n").onclick = () => go({ name: "wizard", step: 1 });
   } else if (step === 1) {
     const st = await call("wizard_starters"); W.lanes ??= st.starters.slice(0, 3).map(x => ({ ...x }));

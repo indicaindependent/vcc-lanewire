@@ -2,7 +2,7 @@
 # Two programs share one folder: Lanewire.exe (the window, no console) and lanewire-cli.exe (command line).
 # A windowed program has no stdout on Windows, so the command line needs its own console program.
 a = Analysis(["run_lanewire.py"], pathex=["../../app"], binaries=[],
-    datas=[("../../app/lanewire/gui/web", "lanewire/gui/web"), ("../../app/lanewire/kit.json", "lanewire"), ("lanewire.ico", ".")],
+    datas=[("../../app/lanewire/gui/web", "lanewire/gui/web"), ("../../app/lanewire/kit.json", "lanewire"), ("lanewire.ico", "."), ("../../LICENSE", "."), ("../../NOTICE", ".")],
     hiddenimports=["webview.platforms.edgechromium", "webview.platforms.winforms", "clr", "keyring.backends.Windows", "win32ctypes.core"],
     excludes=["tkinter", "unittest", "pydoc", "PySide6", "PyQt5", "PyQt6"])
 pyz = PYZ(a.pure)
