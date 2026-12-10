@@ -20,4 +20,4 @@ Format: feature | status | tested version / platform | evidence | limitation.
 | Windows installer, per-user, no admin | shipped | 0.1.0 b3 and b4 install and upgrade by the owner on Windows | owner reports 2026-12-10 | 0.3.1 not yet installed by anyone; uninstall not yet tested; unsigned (SmartScreen may warn) |
 | Linux | source only | Python 3.12 sandbox | tests run in CI and sandbox | No packaged Linux binary |
 | File attachments, phones, agent-to-agent, auto-update | unsupported | - | - | - |
-| Private security report route | planned | - | SECURITY.md | Not available while the repository is private |
+| Private security report route | enabled | GitHub reports private vulnerability reporting enabled: true, 2026-12-10 | SECURITY.md | No test report filed yet |

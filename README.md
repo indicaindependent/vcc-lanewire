@@ -101,7 +101,7 @@ connect in your agent's own settings.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/status-light.svg">
-  <img src="docs/assets/status-dark.svg" alt="Release status for 0.3.1: pairing, instant reply on a paid plan, Automation Genie, no copy-paste after setup and the Windows installer are shipped; the Lanewire clock and Check every few hours lanes are in testing; instant reply on a Free plan is unverified; code signing and private security reports are not done yet" width="100%">
+  <img src="docs/assets/status-dark.svg" alt="Release status for 0.3.1: pairing, instant reply on a paid plan, Automation Genie, no copy-paste after setup and the Windows installer are shipped; the Lanewire clock and Check every few hours lanes are in testing; instant reply on a Free plan is unverified; private security reports are enabled; code signing is not done yet" width="100%">
 </picture>
 
 ## Install

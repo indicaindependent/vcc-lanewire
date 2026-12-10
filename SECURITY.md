@@ -1,9 +1,8 @@
 # Security
-**Private report route: NOT AVAILABLE YET.** GitHub's private vulnerability reporting only works on public
-repositories, and this one is private while Lanewire is in testing. A working route will be listed and tested
-here before any public release. Until then, report problems to the person who gave you the test build.
+**Report privately on GitHub.** Open this repository's Security tab and choose "Report a vulnerability".
+Only the maintainer sees the report. Please don't open a public issue for a security problem.
 
-Supported versions: 0.2.0 (test build). Older test builds are not supported.
+Supported versions: 0.3.1 (test build). Older test builds are not supported.
 
 What Lanewire does:
 - No telemetry or usage analytics.

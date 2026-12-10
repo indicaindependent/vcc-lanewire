@@ -133,7 +133,8 @@ def status(c):
             ("Lanewire clock: scheduled automations", "IN TESTING", c["gold"]),
             ("Check every few hours lanes", "IN TESTING", c["gold"]),
             ("Instant reply on a Free plan", "UNVERIFIED", c["rose"]),
-            ("Code signing, private security reports", "NOT YET", c["muted"])]
+            ("Private security reports on GitHub", "ENABLED", c["green"]),
+            ("Code signing", "NOT YET", c["muted"])]
     b = txt(40, 52, "RELEASE STATUS  .  0.3.1 TEST BUILD", 15, c["green"], 700, MONO, ls=3)
     for i, (name, st, col) in enumerate(rows):
         y = 76 + i * 40
