@@ -46,9 +46,9 @@ jobs:
         run: |
           choco install nsis -y --no-progress
           & "C:\Program Files (x86)\NSIS\makensis.exe" Lanewire-Setup.nsi
-          Get-FileHash Lanewire-Setup-0.3.0.exe -Algorithm SHA256 | Format-List
+          Get-FileHash Lanewire-Setup-*.exe -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         with:
-          name: Lanewire-Setup-0.3.0
-          path: packaging/windows/Lanewire-Setup-0.3.0.exe
+          name: Lanewire-Setup-windows
+          path: packaging/windows/Lanewire-Setup-*.exe
           retention-days: 14
