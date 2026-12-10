@@ -12,7 +12,20 @@ and the relay creates its own private key inside your app, where your own tools 
 ## 1. Check the kit
 Download every file below from the same folder as this SKILL.md and check its SHA-256. If any hash differs,
 stop and tell your owner: the kit may have been changed.
-FILE_HASHES
+17c84cf2e8f028f95988c85480f8afdaab6fb9bd6791386c0bb4754628fc737f  relay.ts
+97c6b2621c571f429f08b5c689fa81d50de34cfd58d189a218a85f7a5ae3ccd0  check.ts
+8505394a25ff35a27c6873b5f2ddf46435da1e4913a1bacc34c78cbe41c06b2d  entities/LwClock.json
+48e29800d5121bccea90a80b5049b92cf6b1ac476c62f9ba72a3ad388746f1d5  entities/LwDevice.json
+f703322ad7efd07d2edbe04a658e11b7518ec4cacbaa30dcd5dbc6dfadf47ee5  entities/LwInbox.json
+6cf1b1212969eb71a9cda814573b625852257d9cfb2605c6dde692022e3dfa5c  entities/LwLane.json
+15c2d649fa5c87a77d7b818d8f5b839a9bc8c8c1ea7e4bac062ad4ffccccc464  entities/LwNonce.json
+17ddfb4136b084dc08e4bd3498125abc77feeffa5b567b31d6588e933d2dc81c  entities/LwOutbox.json
+86f07d99143edbdc5ed2b647df2e00e1bbf8789f0d9530395a4347998638bf99  entities/LwPairing.json
+3ba111ff6adb64756344503b104b0f9df524128fb4d61af2ad68c1ceeadfb93a  entities/LwRelayState.json
+744e3da3143f748f794e063caf0841221b8b25bdf2b5750677d9baf9cd1b587f  entities/LwRevocation.json
+6a19dac9eb9a2ae9a0403aef0288089da04ba4b5951fd2736c7f102eb194cc01  entities/LwSchedule.json
+3026e32a6834aaeac46063fc6bedd7694a109ed17ff3db50de7baf3a01ce4e70  workflows/lanewire-clock.json
+4a2b824962652eda086df878c369e30831fe5e79ecb1c23dce61dd27042b71c9  workflows/lanewire-instant.json
 
 ## 2. Create the ten tables
 Create each table from `entities/<Name>.json`, using the file exactly: the `rls` block is part of the
