@@ -142,6 +142,13 @@ class Api:
         if not r["ok"]: return r
         self.st.set("setup_dirty", "1")
         return {"ok": True, "prompt": self.prompt("change_setup")}
+    def open_agent(self):
+        """Opens the owner's Superagent chat in their browser. The address comes from the relay on the card."""
+        import re, webbrowser
+        if not self._connected(): return {"ok": False, "error": "Not connected yet."}
+        m = re.match(r"https://base44\.app/api/apps/([0-9a-f]{24})/functions/", self._cfg["relay"])
+        if not m: return {"ok": False, "error": "Could not work out your agent's address."}
+        webbrowser.open("https://app.base44.com/superagent/" + m.group(1)); return {"ok": True}
     def setup_done(self): self.st.set("setup_dirty", "0"); return {"ok": True}
     def connect(self, card_text):
         try: f = card.parse(card_text)

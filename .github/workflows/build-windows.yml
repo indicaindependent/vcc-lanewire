@@ -19,6 +19,7 @@ jobs:
           pip install cryptography keyring
           python tests/test_sync_offline.py
           python tests/test_prompts.py
+          python tests/test_card.py
       - name: Build app
         working-directory: packaging/windows
         run: |

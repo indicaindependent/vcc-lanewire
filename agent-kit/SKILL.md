@@ -15,7 +15,8 @@ FILE_HASHES
 ## 2. Create the eight tables
 Create each table from `entities/<Name>.json`, using the file exactly: the `rls` block is part of the
 security. A missing rule means "anyone", so never drop one. If a table already exists with the same schema,
-leave it. If it exists with a different schema, stop and tell your owner.
+leave it. If it exists from an earlier Lanewire kit and the only difference is fields this kit adds, update it to
+this kit's schema (existing records stay) and say so in one line. For any other difference, stop and tell your owner.
 Tables: LwLane, LwOutbox, LwInbox, LwPairing, LwRevocation, LwDevice, LwRelayState, LwNonce.
 After creating them, read LwDevice, LwRelayState and LwNonce with your own read tool. Each must return no
 records. If you can read records in any of them, stop: the lock is not working.

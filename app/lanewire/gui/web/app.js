@@ -176,8 +176,9 @@ async function lane(m, name) {
   const md = modeOf(l.wake), msgs = await call("messages", name);
   const waiting = msgs.length && msgs[msgs.length - 1].dir === "out";
   const askBox = PLAN() === "free" && l.wake !== "read_only"
-    ? `<div class="card ask"><b>Answer when I ask</b><p class="sub" style="margin:4px 0 10px">${waiting ? "You have a message waiting for an answer. " : ""}To get an answer, copy this line into your Superagent's chat (1 message credit). Your agent answers here.</p>
-       <pre class="prompt" id="ckp"></pre><div class="row"><button class="btn primary" id="ck">Ask my agent to check</button><span class="sub" style="margin:0" id="ckm" aria-live="polite"></span></div></div>` : "";
+    ? `<div class="askbar"><div><b>${waiting ? "Your message is waiting for your agent." : "To get an answer here:"}</b>
+       copy the check line, open your agent's chat, paste it <b>there</b> and send (1 message credit). The answer appears in this lane.</div>
+       <div class="row" style="margin-top:8px"><button class="btn primary" id="ck">Copy the check line</button><button class="btn" id="oa">Open my agent's chat</button><span class="sub" style="margin:0" id="ckm" aria-live="polite"></span></div></div>` : "";
   const note = l.wake === "wake_now" && PLAN() === "workflows" ? "Your agent wakes as soon as you send. Expect an answer within a minute or two."
     : l.wake === "batched" && PLAN() === "workflows" ? `Your agent answers at its next scheduled check (${hoursText(S.hours)}).` : "";
   m.innerHTML = `<h1><span class="swatch" style="display:inline-block;background:${esc(l.color)};margin-right:8px"></span>${esc(l.name)}</h1>
@@ -187,16 +188,19 @@ async function lane(m, name) {
       <div>${esc(x.text).replace(/\n/g, "<br>")}</div>
       ${x.choices && x.question_id && !x.answered ? `<div class="choices">${x.choices.map(c => `<button class="btn" data-q="${esc(x.question_id)}" data-a="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}
       ${x.answered ? '<div class="meta" style="margin-top:6px">Answered</div>' : ""}</article>`).join("") : `<p class="empty">Nothing here yet. Your agent will post when it has something for this lane.</p>`}</div>
-    ${l.wake === "read_only" ? `<p class="sub">This is an Updates only lane: your agent posts here and you read. To reply, change the lane in Settings.</p>` : `<div class="composer"><label for="tx">Write in ${esc(l.name)}</label><textarea id="tx" maxlength="4000"></textarea>
+    ${l.wake === "read_only" ? `<p class="sub">This is an Updates only lane: your agent posts here and you read. To reply, change the lane in Settings.</p>` : `<div class="composer">${askBox}<label for="tx">Write in ${esc(l.name)}</label><textarea id="tx" maxlength="4000"></textarea>
       ${note ? `<p class="sub" style="margin:6px 0 0;font-size:13px">${note}</p>` : ""}
       <div class="err" id="e" role="alert"></div><div class="row"><button class="btn primary" id="sd">Send</button><button class="btn" id="sy">Check for new messages</button></div></div>`}
-    ${askBox}`;
+`;
   m.querySelectorAll("[data-q]").forEach(b => b.onclick = async () => { b.disabled = true; const r = await call("send", name, b.dataset.a, b.dataset.q); report(r); go(view); });
-  if ($("#sd")) { $("#sd").onclick = async e => { e.target.disabled = true; const r = await call("send", name, $("#tx").value); e.target.disabled = false; if (report(r)) go(view); };
+  if ($("#sd")) { $("#sd").onclick = async e => {
+      if (/^\s*Check my Lanewire lanes now/i.test($("#tx").value)) { $("#e").textContent = "That line goes in your agent's chat, not in a lane. Use Copy the check line and Open my agent's chat below."; return; }
+      e.target.disabled = true; const r = await call("send", name, $("#tx").value); e.target.disabled = false; if (report(r)) go(view); };
     $("#sy").onclick = async () => { report(await call("sync_now")); go(view); };
     $("#tx").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#sd").click(); }; }
-  if ($("#ck")) { const p = await call("prompt", "check_now"); $("#ckp").textContent = p;
-    $("#ck").onclick = e => { copy(p, e.target); $("#ckm").textContent = "Copied. Paste it into your agent's chat; its answer will appear here."; }; }
+  if ($("#ck")) { const p = await call("prompt", "check_now");
+    $("#ck").onclick = e => { copy(p, e.target); $("#ckm").textContent = "Copied. Now open your agent's chat and paste it there."; };
+    $("#oa").onclick = async () => { const r = await call("open_agent"); $("#ckm").textContent = r.ok ? "Opened your agent's chat in your browser. Paste the line there and send." : r.error; }; }
   const last = m.querySelector(".msg:last-of-type"); if (last) last.scrollIntoView({ block: "nearest" });
 }
 function report(r) {
