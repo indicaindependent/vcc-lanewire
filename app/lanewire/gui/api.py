@@ -2,7 +2,8 @@
 Nothing here ever returns the private key or any secret."""
 import json, os, time, threading
 from pathlib import Path
-from .. import proto, card, config, prompts, selftest, genie, APP_NAME, __version__
+from .. import proto, card, config, prompts, selftest, genie, commands, APP_NAME, __version__
+from ..commands import SYSTEM_LANE
 from ..keys import KeyStore, keyring_available
 from ..client import Client, RelayError, RelayBusy
 from ..store import Store
@@ -87,9 +88,11 @@ class Api:
                 "monthly_cap": int(self.st.get("monthly_cap", 3000)), "interval": int(self.st.get("interval", 300)),
                 "last_sync": int(last) if last else None, "busy_until": int(self.st.get("busy_until", "0") or 0),
                 "theme": self.st.get("theme", "dark"), "key_storage": self.st.get("key_storage", "keyring"),
-                "notify": self.st.get("notify", "off"), "plan": self.st.get("plan", "free"),
+                "notify": self.st.get("notify", "off"), "instant": self.st.get("instant", "unknown"),
+                "needs_upgrade": bool(c) and self.st.get("kit_level", "") != "0.3",
                 "hours": int(self.st.get("hours", 4)), "tz": self.st.get("tz", "") or _local_tz(),
-                "kit_custom": bool(self.st.get("kit_url")), "setup_dirty": self.st.get("setup_dirty", "0") == "1"}
+                "kit_custom": bool(self.st.get("kit_url")), "setup_dirty": self.st.get("setup_dirty", "0") == "1",
+                "agent_log": self._log_count()}
     def messages(self, lane):
         rows = self.st.db.execute("select id,dir,kind,text,question_id,choices,created,read from msg where lane=? order by created", (lane,)).fetchall()
         answered = {r[0] for r in self.st.db.execute("select in_reply_to from queue where in_reply_to != ''").fetchall()}
@@ -106,27 +109,28 @@ class Api:
 
     # ---- wizard
     def wizard_starters(self): return {"starters": STARTERS, "colors": COLORS, "keyring": keyring_available(),
-                                       "plan": self.st.get("plan", "free"), "hours": int(self.st.get("hours", 4)),
+                                       "hours": int(self.st.get("hours", 4)),
                                        "tz": self.st.get("tz", "") or _local_tz() or "America/New_York"}
-    def wizard_save(self, lanes, label, plan="free", hours=4, tz=""):
+    def _clean_lanes(self, lanes):
         clean = []
         for l in lanes[:8]:
             name = str(l.get("name", "")).strip()[:40]; purpose = str(l.get("purpose", "")).strip()[:120]
-            if not name or not purpose: return {"ok": False, "error": "Every lane needs a name and a one-line purpose."}
-            if any(x["name"].lower() == name.lower() for x in clean): return {"ok": False, "error": f'Two lanes are called "{name}".'}
+            if not name or not purpose: return None, "Every lane needs a name and a one-line purpose."
+            if name.lower() == SYSTEM_LANE.lower(): return None, f'"{SYSTEM_LANE}" is reserved for the app itself. Pick another name.'
+            if any(x["name"].lower() == name.lower() for x in clean): return None, f'Two lanes are called "{name}".'
             clean.append({"name": name, "purpose": purpose, "color": l.get("color") if l.get("color") in COLORS else COLORS[0],
                           "wake": l.get("wake") if l.get("wake") in ("wake_now", "batched", "read_only") else "batched"})
-        if not clean: return {"ok": False, "error": "Add at least one lane."}
+        if not clean: return None, "Add at least one lane."
+        return clean, ""
+    def wizard_save(self, lanes, label, hours=4, tz=""):
+        clean, err = self._clean_lanes(lanes)
+        if err: return {"ok": False, "error": err}
         label = (str(label).strip() or "My computer")[:40]
-        plan = plan if plan in ("free", "workflows") else "free"
-        if plan == "free":  # Instant reply needs workflows; on Free those lanes wait until the owner asks.
-            for l in clean:
-                if l["wake"] == "wake_now": l["wake"] = "batched"
-        r = self._set_plan(plan, hours, tz)
+        r = self._set_schedule(hours, tz)
         if not r["ok"]: return r
         self.st.set("lanes", json.dumps(clean)); self.st.set("label", label)
         return {"ok": True, "prompt": self.prompt("connect")}
-    def _set_plan(self, plan, hours, tz):
+    def _set_schedule(self, hours, tz):
         from ..prompts import HOURS
         try: hours = int(hours)
         except Exception: hours = 4
@@ -134,14 +138,31 @@ class Api:
         tz = (str(tz).strip() or _local_tz() or "America/New_York")[:64]
         if not tz_valid(tz):
             return {"ok": False, "error": f'"{tz}" is not a time zone name, for example America/New_York.'}
-        self.st.set("plan", plan); self.st.set("hours", str(hours)); self.st.set("tz", tz)
-        return {"ok": True}
-    def change_setup(self, lanes, plan, hours, tz):
-        """From Settings or a lane edit: save locally, then hand back the prompt the agent needs to match."""
-        r = self.wizard_save(lanes, self.st.get("label", "My computer"), plan, hours, tz)
+        changed = (str(hours) != self.st.get("hours", "4")) or (tz != self.st.get("tz", ""))
+        self.st.set("hours", str(hours)); self.st.set("tz", tz)
+        return {"ok": True, "changed": changed}
+    def lanes_save(self, lanes):
+        """Settings: lane changes go to the agent as commands through the system lane. No prompt to paste."""
+        clean, err = self._clean_lanes(lanes)
+        if err: return {"ok": False, "error": err}
+        if not self._connected(): self.st.set("lanes", json.dumps(clean)); return {"ok": True, "sent": 0}
+        old = {l["name"]: l for l in json.loads(self.st.get("lanes", "[]"))}
+        new = {l["name"]: l for l in clean}
+        sent = 0
+        for n, l in new.items():
+            if old.get(n) != l:
+                self._command("lane.set", {"name": n, "purpose": l["purpose"], "color": l["color"], "mode": commands.MODE_WORDS[l["wake"]]}, n); sent += 1
+        for n in old:
+            if n not in new: self._command("lane.remove", {"name": n}, n); sent += 1
+        self.st.set("lanes", json.dumps(clean))
+        r = self.sync_now() if sent else {"ok": True}
+        return {"ok": True, "sent": sent, "sync": r}
+    def schedule_save(self, hours, tz):
+        """Setup modification: the scheduled check's timing lives in the agent's workflow, so this one needs a paste."""
+        r = self._set_schedule(hours, tz)
         if not r["ok"]: return r
-        self.st.set("setup_dirty", "1")
-        return {"ok": True, "prompt": self.prompt("change_setup")}
+        if r["changed"] and self._connected(): self.st.set("setup_dirty", "1")
+        return {"ok": True, "prompt": self.prompt("change_setup") if r["changed"] else ""}
     def open_agent(self):
         """Opens the owner's Superagent chat in their browser. The address comes from the relay on the card."""
         import re, webbrowser
@@ -158,45 +179,102 @@ class Api:
         if url not in self.ABOUT_LINKS: return {"ok": False}
         webbrowser.open(url); return {"ok": True}
 
+    # ---- commands through the system lane (no copy-paste after setup)
+    def _cmds(self): return json.loads(self.st.get("cmds", "[]"))
+    def _save_cmds(self, c): self.st.set("cmds", json.dumps(c[-60:]))
+    def _command(self, do, fields=None, subject="", made=None):
+        cid, text = made if made else commands.make(do, fields or {})
+        self.st.enqueue(SYSTEM_LANE, text, None)
+        c = self._cmds(); c.append({"id": cid, "do": do, "subject": subject, "sent": int(time.time()), "status": "waiting", "note": ""}); self._save_cmds(c)
+        return cid
+    def _process_results(self):
+        """Reads result cards the agent posted in the system lane and applies them. Safe to run repeatedly."""
+        done = set(json.loads(self.st.get("results_seen", "[]")))
+        rows = self.st.db.execute("select id, text from msg where lane=? and dir='in' order by created", (SYSTEM_LANE,)).fetchall()
+        cmds, autos, changed = self._cmds(), self._autos(), False
+        for mid, text in rows:
+            if mid in done or not commands.is_result(text): continue
+            done.add(mid); changed = True
+            try: r = commands.parse_result(text)
+            except ValueError: continue
+            mine = next((c for c in cmds if c["id"] == r["id"]), None)
+            if not mine: continue  # only results for commands this computer sent
+            mine["status"], mine["note"] = r["status"], r.get("note", "")
+            do = mine["do"]
+            if do in ("automation.create", "automation.fix") and r.get("name"):
+                a = {"name": r["name"][:60], "runs": r.get("runs", "")[:120] or "unknown", "lane": r.get("lane", "")[:60],
+                     "status": r["status"], "note": r.get("note", "")[:200], "paused": False, "added": int(time.time())}
+                prev = next((x for x in autos if x["name"].lower() == a["name"].lower()), None)
+                if prev: a["paused"] = prev.get("paused", False); a["added"] = prev.get("added", a["added"])
+                autos = [x for x in autos if x["name"].lower() != a["name"].lower()] + [a]
+            elif do in ("automation.pause", "automation.resume") and r["status"] == "OK":
+                for x in autos:
+                    if x["name"] == mine["subject"]: x["paused"] = do.endswith("pause")
+            elif do == "automation.remove" and r["status"] == "OK":
+                autos = [x for x in autos if x["name"] != mine["subject"]]
+            elif do == "automation.run":
+                for x in autos:
+                    if x["name"] == mine["subject"]: x["status"], x["note"] = r["status"], r.get("note", "")[:200]
+            elif do == "agent.capabilities":
+                self.st.set("caps", json.dumps({"workflows": r.get("workflows", "").lower().startswith("y"),
+                    "connected": [s.strip() for s in r.get("connected", "").split(",") if s.strip() and s.strip().lower() not in ("none", "-")][:30],
+                    "base44_apps": r.get("base44_apps", "").lower().startswith("y")}))
+        import re as _re
+        for text, err in self.st.db.execute("select text, error from queue where lane=? and error is not null", (SYSTEM_LANE,)).fetchall():
+            m = _re.search(r"^id: (c-[0-9a-f]{8})$", text, _re.M)
+            c = next((x for x in cmds if m and x["id"] == m.group(1) and x["status"] == "waiting"), None)
+            if c:
+                c["status"] = "PROBLEM"; changed = True
+                c["note"] = ("Your agent's Lanewire setup is older than this app. Settings > Update my agent's setup fixes it (one paste)."
+                             if err == "unknown lane" else f"The relay refused it: {err}")
+        if changed:
+            self.st.set("results_seen", json.dumps(sorted(done)[-500:])); self._save_cmds(cmds); self._save_autos(autos)
+        return changed
+    def _log_count(self):
+        return self.st.db.execute("select count(*) from msg where lane=? and dir='in' and read=0", (SYSTEM_LANE,)).fetchone()[0]
+
     # ---- automation genie
     def _autos(self): return json.loads(self.st.get("automations", "[]"))
     def _save_autos(self, a): self.st.set("automations", json.dumps(a))
     def genie_info(self):
+        self._process_results()
         caps = json.loads(self.st.get("caps", "null") or "null")
+        now = int(time.time())
+        cmds = [dict(c, age=now - c["sent"]) for c in self._cmds()][-12:]
         return {"recipes": genie.RECIPES, "when": genie.WHEN, "caps": caps, "automations": self._autos(),
-                "capabilities_prompt": genie.capabilities()}
-    def genie_caps(self, text):
-        try: c = genie.parse_capabilities(text)
-        except ValueError as e: return {"ok": False, "error": str(e)}
-        self.st.set("caps", json.dumps(c)); return {"ok": True, "caps": c}
-    def genie_prompt(self, name, recipe, answers, when, schedule, lane):
+                "commands": cmds, "instant": self.st.get("instant", "unknown"), "connected": bool(self._connected())}
+    def genie_caps(self):
+        if not self._connected(): return {"ok": False, "error": "Connect to your agent first."}
+        self._command("agent.capabilities", made=genie.capabilities()); return {"ok": True, "sync": self.sync_now()}
+    def genie_create(self, name, recipe, answers, when, schedule, lane):
+        if not self._connected(): return {"ok": False, "error": "Connect to your agent first."}
         if not str(name).strip(): return {"ok": False, "error": "Give it a short name first."}
         lanes = [l["name"] for l in json.loads(self.st.get("lanes", "[]"))]
         if lane not in lanes: return {"ok": False, "error": "Pick one of your lanes."}
-        return {"ok": True, "prompt": genie.build(name, recipe, answers or {}, when, schedule, lane, self.st.get("plan", "free"))}
-    def genie_card(self, text):
-        try: a = genie.parse_card(text)
-        except ValueError as e: return {"ok": False, "error": str(e)}
-        autos = [x for x in self._autos() if x["name"] != a["name"]]
-        a["paused"] = False; a["added"] = int(time.time()); autos.append(a); self._save_autos(autos)
-        return {"ok": True, "automation": a}
+        made = genie.create(name, recipe, answers or {}, when, schedule, lane)
+        cid = self._command("automation.create", subject=str(name).strip()[:60], made=made)
+        return {"ok": True, "id": cid, "sync": self.sync_now()}
     def genie_action(self, kind, name):
+        if not self._connected(): return {"ok": False, "error": "Connect to your agent first."}
         a = next((x for x in self._autos() if x["name"] == name), None)
         if not a: return {"ok": False, "error": "That automation isn't on this computer."}
         last = ""
         if kind == "fix":
             r = self.st.db.execute("select text from msg where lane=? and dir='in' and kind='heads_up' order by created desc limit 1", (a["lane"],)).fetchone()
             last = r[0] if r else ""
-        try: p = genie.action(kind, a, last)
+        try: made = genie.action(kind, a, last)
         except ValueError: return {"ok": False, "error": "Unknown action."}
-        if kind in ("pause", "resume", "remove"):
-            autos = self._autos()
-            if kind == "remove": autos = [x for x in autos if x["name"] != name]
-            else:
-                for x in autos:
-                    if x["name"] == name: x["paused"] = kind == "pause"
-            self._save_autos(autos)
-        return {"ok": True, "prompt": p}
+        cid = self._command("automation." + kind, subject=name, made=made)
+        return {"ok": True, "id": cid, "sync": self.sync_now()}
+    def teach(self, lane, post, when):
+        if not self._connected(): return {"ok": False, "error": "Connect to your agent first."}
+        if lane not in [l["name"] for l in json.loads(self.st.get("lanes", "[]"))]: return {"ok": False, "error": "Pick one of your lanes."}
+        if not str(post).strip(): return {"ok": False, "error": "Say what your agent should post there."}
+        self._command("lane.teach", {"name": lane, "post": post, "when": when or "when it has something"}, lane)
+        return {"ok": True, "sync": self.sync_now()}
+    def agent_health(self):
+        if not self._connected(): return {"ok": False, "error": "Connect to your agent first."}
+        self._command("agent.health"); return {"ok": True, "sync": self.sync_now()}
     def setup_done(self): self.st.set("setup_dirty", "0"); return {"ok": True}
     def connect(self, card_text):
         try: f = card.parse(card_text)
@@ -213,6 +291,8 @@ class Api:
         ok = all(r[1] for r in res)
         if ok:
             config.save(f["relay"], f["relay_fp"], h["relay_jwk"], int(self.st.get("monthly_cap", 3000)), int(self.st.get("interval", 300)))
+            if f.get("instant") is not None:
+                self.st.set("instant", "on" if f["instant"] else "off"); self.st.set("kit_level", "0.3"); self.st.set("setup_dirty", "0")
             self._client = None; self._connected()
         return {"ok": ok, "results": [{"name": n, "ok": o, "note": note} for n, o, note in res],
                 "error": "" if ok else "Some checks failed, so nothing was saved. Run the Health prompt in your agent and try again."}
@@ -225,7 +305,9 @@ class Api:
         self.st.enqueue(lane, text, reply_to); return self.sync_now()
     def sync_now(self):
         if not self._connected(): return {"ok": False, "error": "Not connected yet."}
-        with self._lock: return self._sync.run_safe(manual=True)
+        with self._lock: r = self._sync.run_safe(manual=True)
+        if r.get("received"): self._process_results()
+        return r
     def tick(self, focused):
         """Called by the window every 15 s. Decides itself whether a network call is due."""
         if not self._connected(): return {"ok": True, "skipped": True}
@@ -235,6 +317,7 @@ class Api:
         self.st.set("last_attempt", str(int(time.time())))
         before = self._need_counts()
         with self._lock: r = self._sync.run_safe()
+        if r.get("received") and self._process_results(): r["results"] = True
         after = self._need_counts()
         grew = [l for l, n in after.items() if n > before.get(l, 0)]
         total = sum(after.values()); self._title(total)
@@ -252,17 +335,12 @@ class Api:
             pass
 
     # ---- prompts, doctor, settings
-    def prompt(self, kind, lane=None, what="", when=""):
+    def prompt(self, kind):
         lanes = json.loads(self.st.get("lanes", "[]")); label = self.st.get("label", "My computer")
         jwk = proto.pub_jwk(self._key().public_key()); fp = proto.thumbprint(jwk); url, sha = _kit(self.st)
-        plan, hours, tz = self.st.get("plan", "free"), int(self.st.get("hours", 4)), self.st.get("tz", "") or _local_tz() or "America/New_York"
-        if kind == "connect": return prompts.connect(lanes, fp, json.dumps(jwk, separators=(",", ":")), label, url, sha, plan, hours, tz)
-        if kind in ("change_setup", "change_lanes"): return prompts.change_setup(lanes, plan, hours, tz)
-        if kind == "check_now": return prompts.check_now()
-        if kind == "teach":
-            l = next((x for x in lanes if x["name"] == lane), lanes[0] if lanes else None)
-            return prompts.teach(l, what or "<what you want here>", when or "<when>") if l else ""
-        if kind == "health": return prompts.health()
+        hours, tz = int(self.st.get("hours", 4)), self.st.get("tz", "") or _local_tz() or "America/New_York"
+        if kind == "connect": return prompts.connect(lanes, fp, json.dumps(jwk, separators=(",", ":")), label, url, sha, hours, tz)
+        if kind == "change_setup": return prompts.change_setup(hours, tz)
         if kind == "revoke": return prompts.revoke(fp, label)
         return ""
     def doctor(self):

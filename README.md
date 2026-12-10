@@ -1,14 +1,16 @@
 # Lanewire
 **Two-way lanes for your Base44 Superagent.** VCC-002, from VCC on discord.
 
-> Status: v0.2.0 in testing. Not released yet.
+> Status: v0.3.0 in testing. Not released yet.
 
 Lanewire gives you a few labelled lanes between your computer and your Superagent. Your agent posts updates and
 questions into a lane, and you answer in it, from a small window on your desktop. You name the lanes yourself:
 "Approvals", "Daily brief", "My app", whatever you want to hear about.
 
-Setup is two copy-pastes. The app writes a prompt; you paste it into your Superagent's chat; it replies with a short
-Connection card; you paste that back. **No secret ever goes through a chat or a browser.** Only public keys cross.
+Setup is the only copy-paste. The app writes a prompt; you paste it into your Superagent's chat; it replies with a
+short Connection card; you paste that back. After that, lane changes, the Automation Genie and your agent's answers
+all travel through your lanes. You paste again only if setup itself changes (an upgrade, a new schedule, revoking a
+computer). **No secret ever goes through a chat or a browser.** Only public keys cross.
 
 ## How it works
 - Your agent installs a small relay in its own app, plus eight locked tables. Its own tools cannot read the keys.
@@ -32,18 +34,17 @@ Lanewire talks only to a backend function in your own app, at the address Base44
 for your Base44 login or tokens, and keeps well inside your plan's request limits.
 
 ## Plans and credits
-Works on every plan. In setup, one switch says whether your plan includes workflows:
-- **With workflows:** each lane is *Instant reply* (your agent wakes the moment you write and answers in a minute
-  or two), *Scheduled check* (your agent checks every few hours and answers everything waiting; it only wakes if
-  something is there) or *Updates only* (your agent posts, you read).
-- **Without workflows (Free):** lanes are *Answer when I ask* (press "Ask my agent to check" and paste one line
-  into your agent's chat) or *Updates only*.
+Setup installs two workflows in your agent, so it answers on its own. Each lane is *Instant reply* (your agent
+wakes the moment you write and answers in a minute or two), *Check every few hours* (cheaper: your agent reads the
+lane on a schedule, waking only if something is waiting) or *Updates only* (your agent posts, you read).
+Free plans run workflows too, within their daily and monthly credits. If your agent's plan refuses the
+instant-reply workflow, the Connection card says so and Instant reply lanes are answered at the scheduled check.
 
-The app's own traffic does not use your Superagent's message credits. Your agent uses one message credit each time
-it wakes to read or answer, the same as a chat message.
+The app's own traffic does not use your Superagent's message credits. Your agent uses message credits each time it
+wakes to read or answer, the same as a chat message.
 
 ## Install
-- **Windows 10/11:** `Lanewire-Setup-0.2.0.exe` (per-user, no admin). Check its SHA-256 against the release notes.
+- **Windows 10/11:** `Lanewire-Setup-0.3.0.exe` (per-user, no admin). Check its SHA-256 against the release notes.
   The command line is `lanewire-cli.exe` in the same folder.
 - **Linux:** `pipx install "lanewire[gui]"`, then `lanewire`. Without a desktop: `lanewire hello-agent`, `connect`,
   `sync`, `inbox`, `send`, `doctor`.
@@ -57,17 +58,16 @@ it wakes to read or answer, the same as a chat message.
 Lanewire is not made by, endorsed by or affiliated with Base44 or Wix. "Base44" and "Superagent" are Base44's
 names, used here only to say what Lanewire works with. Licence: Apache-2.0. Third-party parts: see NOTICE.
 
-## Automation Genie (new in 0.2)
+## Automation Genie
 
 A guided walk-through for your first automation, one plain question per screen: pick a starter
 (get data from an app, a morning summary, tell me when something changes, or your own idea), say when
-it should run and which lane the results go to. The Genie writes one prompt; your agent builds it,
-runs one test that posts in that lane, and replies with an Automation card you paste back.
-Each saved automation gets Run now, Explain it, Fix it (includes the last problem your agent posted),
-Pause/Resume and Remove prompts. Lanewire never runs automations itself and never handles logins:
-anything your agent needs to connect, you connect in your agent's own settings.
-Free plans: automations run when you ask (a one-line Run now prompt). Plans with workflows can
-use schedules and triggers. Every run that wakes your agent uses 1 message credit.
+it should run and which lane the results go to, then press Send to my agent. The request travels through
+the app's own lane, "Lanewire"; your agent builds it, runs one test that posts in your lane, and reports
+back. The app reads the result on its own. Run now, Explain it, Fix it, Pause/Resume and Remove work the
+same way: one click, no copying. Lanewire never runs automations itself and never handles logins:
+anything your agent needs to connect, you connect in your agent's own settings. Every run that wakes
+your agent uses message credits.
 
 ## About
 

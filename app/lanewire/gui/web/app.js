@@ -2,31 +2,22 @@
 "use strict";
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-// How the agent handles a lane. The internal ids never change (the relay and tables use them);
-// the names people see depend on whether their plan has workflows.
-const MODES = {
-  workflows: [
-    { id: "wake_now", name: "Instant reply", short: "answers within a minute or two",
-      help: "Your agent wakes up the moment you send a message here and answers within a minute or two. Each message you send uses 1 of your Superagent's message credits." },
-    { id: "batched", name: "Scheduled check", short: "answered at the next scheduled check",
-      help: "Your agent looks at this lane on a schedule (you pick how often) and answers everything waiting at once. It only uses a credit when something is waiting." },
-    { id: "read_only", name: "Updates only", short: "your agent posts, you read",
-      help: "Your agent posts here and you read. You can't reply in this lane. Good for a daily summary." }],
-  free: [
-    { id: "batched", name: "Answer when I ask", short: "waits until you ask your agent to check",
-      help: "Your messages wait here until you press \"Ask my agent to check\" (it copies one line to paste into your agent's chat, using 1 message credit) or until you next chat with your agent." },
-    { id: "read_only", name: "Updates only", short: "your agent posts, you read",
-      help: "Your agent posts here and you read. You can't reply in this lane. Good for a daily summary." }]
-};
-const PLAN = () => (S && S.plan) || "free";
-const modeOf = (id, plan = PLAN()) => MODES[plan].find(x => x.id === id) || MODES[plan].find(x => x.id === "batched");
+// How the agent handles a lane. The internal ids never change (the relay and tables use them).
+const MODES = [
+  { id: "wake_now", name: "Instant reply", short: "answers within a minute or two",
+    help: "Your agent wakes up the moment you send a message here and answers within a minute or two. Each message you send uses your Superagent's message credits." },
+  { id: "batched", name: "Check every few hours", short: "answered at the next scheduled check",
+    help: "Cheaper. Your agent reads this lane on a schedule (you pick how often) and answers everything waiting at once. It only wakes your agent when something is waiting." },
+  { id: "read_only", name: "Updates only", short: "your agent posts, you read",
+    help: "Your agent posts here and you read. You can't reply in this lane. Good for a daily summary." }];
+const modeOf = id => MODES.find(x => x.id === id) || MODES[1];
 const HOURS = [1, 2, 3, 4, 6, 8, 12, 24];
 const hoursText = h => h === 24 ? "once a day (9 AM)" : h === 1 ? "every hour" : `every ${h} hours`;
 
 // Shared lane editor: used by the setup wizard and by Settings.
-function laneEditor(box, lanes, plan, colors) {
+function laneEditor(box, lanes, colors) {
   const draw = () => {
-    box.innerHTML = lanes.map((l, i) => { const modes = MODES[plan];
+    box.innerHTML = lanes.map((l, i) => { const modes = MODES;
       if (!modes.find(x => x.id === l.wake)) l.wake = "batched";
       return `<div class="lanecard" data-i="${i}" style="--lc:${esc(l.color)}">
         <div class="lanerow2"><div><label for="n${i}">Lane name</label><input id="n${i}" maxlength="40" value="${esc(l.name)}" placeholder="e.g. Approvals"></div>
@@ -45,21 +36,11 @@ function laneEditor(box, lanes, plan, colors) {
   draw(); return draw;
 }
 
-// The plan switch: used by the setup wizard and by Settings.
-function planPicker(box, st) {
-  const draw = () => {
-    const on = st.plan === "workflows";
-    box.innerHTML = `<div class="switchrow"><button type="button" class="switch" role="switch" aria-checked="${on}" id="plsw"><span class="knob"></span></button>
-      <label for="plsw" class="switchlbl"><b>My Base44 plan includes workflows</b><small>${on
-        ? "On: Lanewire sets up workflows in your agent so Instant reply and Scheduled check lanes answer on their own."
-        : "Off: for the Free plan or any plan without workflows. Your agent answers when you ask it to check, or when you next chat with it."}</small></label></div>
-      <p class="sub" style="margin:8px 0 0;font-size:13px">Not sure? Open your Superagent and look for a Workflows section in its settings. If it isn't there, leave this off.</p>
-      ${on ? `<div class="row" style="margin-top:10px"><div style="flex:1"><label for="hr">Scheduled check runs</label><select id="hr">${HOURS.map(h => `<option value="${h}" ${h === st.hours ? "selected" : ""}>${hoursText(h)}</option>`).join("")}</select></div>
-        <div style="flex:1"><label for="tz">Your time zone</label><input id="tz" value="${esc(st.tz)}" placeholder="America/New_York"></div></div>` : ""}`;
-    $("#plsw", box).onclick = () => { st.plan = on ? "free" : "workflows"; draw(); st.onchange && st.onchange(); };
-    if (on) { $("#hr", box).onchange = e => st.hours = +e.target.value; $("#tz", box).oninput = e => st.tz = e.target.value; }
-  };
-  draw();
+// When the "Check every few hours" lanes are read: used by the setup wizard and by Settings.
+function schedulePicker(box, st) {
+  box.innerHTML = `<div class="row"><div style="flex:1"><label for="hr">"Check every few hours" runs</label><select id="hr">${HOURS.map(h => `<option value="${h}" ${h === st.hours ? "selected" : ""}>${hoursText(h)}</option>`).join("")}</select></div>
+    <div style="flex:1"><label for="tz">Your time zone</label><input id="tz" value="${esc(st.tz)}" placeholder="America/New_York"></div></div>`;
+  $("#hr", box).onchange = e => st.hours = +e.target.value; $("#tz", box).oninput = e => st.tz = e.target.value;
 }
 
 let S = null, view = { name: "home" }, api = null;
@@ -94,10 +75,10 @@ function go(v) { view = v; render(); refresh(); $("#main").focus(); }
 async function render() {
   const m = $("#main");
   if (!S) await refresh();
-  if (!S.connected && !["prompts", "settings", "doctor", "genie"].includes(view.name) && view.name !== "wizard") view = { name: "wizard", step: 0 };
+  if (!S.connected && !["setup", "settings", "doctor", "genie"].includes(view.name) && view.name !== "wizard") view = { name: "wizard", step: 0 };
   if (view.name === "wizard") return wizard(m);
   if (view.name === "lane") return lane(m, view.lane);
-  if (view.name === "prompts") return promptsView(m);
+  if (view.name === "setup") return setupView(m);
   if (view.name === "doctor") return doctor(m);
   if (view.name === "settings") return settings(m);
   if (view.name === "genie") return genieView(m);
@@ -111,44 +92,54 @@ async function render() {
   const gi = await call("genie_info");
   m.insertAdjacentHTML("beforeend", gi.automations.length
     ? `<h2>Automations</h2><div class="grid">${gi.automations.map(a => `<button class="tile auto" data-g="1"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b>${statusTag(a)}</div><div class="sub" style="margin:4px 0 0">${esc(a.runs)} &middot; posts in ${esc(a.lane)}</div></button>`).join("")}</div>`
-    : `<div class="card genie-cta"><div><b>Set up your first automation</b><p class="sub" style="margin:4px 0 0">The Automation Genie walks you through it one question at a time and writes the prompts for you.</p></div><button class="btn primary" data-g="1">Open the Genie</button></div>`);
+    : `<div class="card genie-cta"><div><b>Set up your first automation</b><p class="sub" style="margin:4px 0 0">The Automation Genie walks you through it one question at a time and hands it to your agent for you. No copying or pasting.</p></div><button class="btn primary" data-g="1">Open the Genie</button></div>`);
   m.querySelectorAll(".tile[data-lane]").forEach(b => b.onclick = () => go({ name: "lane", lane: b.dataset.lane }));
   m.querySelectorAll("[data-g]").forEach(b => b.onclick = () => go({ name: "genie" }));
 }
 const statusTag = a => a.paused ? '<span class="tag">PAUSED</span>' : a.status === "OK" ? '<span class="tag okt">WORKING</span>' : '<span class="tag heads">NEEDS A FIX</span>';
 
 // ---------- Automation Genie
-let G = { step: 0 };
+// Everything goes to the agent as a command through the "Lanewire" lane. Results come back on their own.
+const CMD_NAMES = { "automation.create": "Build and test", "automation.run": "Run now", "automation.explain": "Explain", "automation.fix": "Fix",
+  "automation.pause": "Pause", "automation.resume": "Resume", "automation.remove": "Remove", "agent.capabilities": "What can my agent do?",
+  "agent.health": "Health check", "lane.set": "Lane change", "lane.remove": "Remove lane", "lane.teach": "Teach a lane" };
+const waitText = c => c.age < 120 ? "sent, your agent is on it" : c.age < 1200 ? `waiting ${Math.round(c.age / 60)} min` :
+  "no answer yet: your agent may be out of credits, or answers at its next scheduled check";
+function cmdLine(c) {
+  const st = c.status === "waiting" ? `<span class="tag">WAITING</span>` : c.status === "OK" ? `<span class="tag okt">DONE</span>` : `<span class="tag heads">PROBLEM</span>`;
+  return `<li>${st}<b>${esc(CMD_NAMES[c.do] || c.do)}</b>${c.subject ? ` &middot; ${esc(c.subject)}` : ""}<span class="note">${esc(c.status === "waiting" ? waitText(c) : c.note || "")}</span></li>`;
+}
+let G = { step: 0 }, gTimer = null;
+function gPoll() { clearTimeout(gTimer); gTimer = setTimeout(async () => { if (view.name !== "genie") return; await call("sync_now"); render(); }, 20000); }
 async function genieView(m) {
   const gi = await call("genie_info"), lanes = S.lanes;
-  const steps = ["Start", "Pick", "Details", "When", "Lane", "Hand it over"];
-  const head = `<h1>Automation Genie</h1><p class="sub">Your agent does the work. The Genie asks a few plain questions, writes the prompt, and keeps it safe: no passwords in lanes, and your agent asks before it spends or sends anything.</p>
+  const steps = ["Start", "Pick", "Details", "When", "Lane", "Your agent builds it"];
+  const head = `<h1>Automation Genie</h1><p class="sub">Your agent does the work. The Genie asks a few plain questions and hands them to your agent through your lanes. Nothing to copy or paste. Your agent asks before it spends or sends anything, and never puts passwords in a lane.</p>
+    ${!gi.connected ? `<div class="card ask"><b>Connect to your agent first.</b> The setup wizard does it once.</div>` : ""}
+    ${gi.instant === "off" ? `<div class="card ask"><b>Your agent's plan refused the instant-reply workflow.</b><p class="sub" style="margin:4px 0 0">The Genie still works, but your agent answers at its next scheduled check (${hoursText(S.hours)}).</p></div>` : ""}
     ${G.step ? `<ol class="steps">${steps.map((s, i) => `<li ${i === G.step ? 'aria-current="step"' : ""}>${i}. ${s}</li>`).join("")}</ol>` : ""}`;
-  const handover = (p, after = "") => `<pre class="prompt" id="gp">${esc(p)}</pre><div class="row"><button class="btn primary" id="gcopy">Copy prompt</button><button class="btn" id="gopen">Open my agent's chat</button><span class="sub" style="margin:0" id="gm" aria-live="polite"></span></div>${after}`;
-  const wireHandover = p => { $("#gcopy").onclick = e => { copy(p, e.target); $("#gm").textContent = "Copied. Paste it into your agent's chat (1 message credit)."; };
-    $("#gopen").onclick = async () => { const r = await call("open_agent"); $("#gm").textContent = r.ok ? "Opened your agent's chat." : r.error; }; };
+  const waiting = gi.commands.some(c => c.status === "waiting");
+  if (waiting) gPoll();
   if (G.step === 0) {
     const caps = gi.caps;
-    m.innerHTML = head + (gi.automations.length ? `<h2>Your automations</h2>` + gi.automations.map((a, i) => `<div class="card auto-card"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b>${statusTag(a)}</div>
+    const last = name => [...gi.commands].reverse().find(c => c.subject === name && c.do.startsWith("automation."));
+    m.innerHTML = head + (gi.automations.length ? `<h2>Your automations</h2>` + gi.automations.map((a, i) => { const lc = last(a.name);
+      return `<div class="card auto-card"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b>${statusTag(a)}</div>
         <p class="sub" style="margin:4px 0 10px">${esc(a.runs)} &middot; posts in <b>${esc(a.lane)}</b>${a.note ? ` &middot; ${esc(a.note)}` : ""}</p>
-        <div class="row">${[["run", "Run now"], ["explain", "Explain it"], ["fix", "Fix it"], [a.paused ? "resume" : "pause", a.paused ? "Resume" : "Pause"], ["remove", "Remove"]].map(([k, l]) => `<button class="btn sm" data-act="${k}" data-i="${i}">${l}</button>`).join("")}</div><div id="ga${i}"></div></div>`).join("") : "")
+        <div class="row">${[["run", "Run now"], ["explain", "Explain it"], ["fix", "Fix it"], [a.paused ? "resume" : "pause", a.paused ? "Resume" : "Pause"], ["remove", "Remove"]].map(([k, l]) => `<button class="btn sm" data-act="${k}" data-i="${i}" ${gi.connected ? "" : "disabled"}>${l}</button>`).join("")}</div>
+        ${lc ? `<ul class="checks" style="margin-top:10px">${cmdLine(lc)}</ul>` : ""}<p class="err" id="ga${i}"></p></div>`; }).join("") : "")
       + `<div class="card"><h2 style="margin-top:0">${gi.automations.length ? "Add another" : "Start your first automation"}</h2>
-        <p class="sub" style="margin-bottom:12px">Takes about two minutes and two message credits: one to build and test it, and one optional check of what your agent can do first.</p>
-        <div class="row"><button class="btn primary" id="gstart">Start</button></div></div>
-      <div class="card"><h2 style="margin-top:0">Optional: what can my agent do?</h2>
-        ${caps ? `<p class="sub" style="margin:0 0 10px">Last check: workflows <b>${caps.workflows ? "yes" : "no"}</b> &middot; Base44 apps <b>${caps.base44_apps ? "yes" : "no"}</b> &middot; connected: <b>${esc(caps.connected.join(", ") || "none")}</b></p>` : `<p class="sub" style="margin:0 0 10px">Asks your agent which services it can reach, so you pick something that will work. 1 message credit.</p>`}
-        <details><summary>${caps ? "Check again" : "Check now"}</summary>${handover(gi.capabilities_prompt)}
-        <label for="gcap">Paste the Capabilities card your agent replies with</label><textarea id="gcap" style="min-height:70px"></textarea><button class="btn" id="gcapsave" style="margin-top:8px">Save</button><p class="err" id="gcerr"></p></details></div>`;
+        <p class="sub" style="margin-bottom:12px">Takes about two minutes. Building and testing it uses a few of your agent's message credits, and so does each run.</p>
+        <div class="row"><button class="btn primary" id="gstart" ${gi.connected ? "" : "disabled"}>Start</button></div></div>
+      <div class="card"><h2 style="margin-top:0">What can my agent do?</h2>
+        ${caps ? `<p class="sub" style="margin:0 0 10px">Last answer: workflows <b>${caps.workflows ? "yes" : "no"}</b> &middot; Base44 apps <b>${caps.base44_apps ? "yes" : "no"}</b> &middot; connected: <b>${esc(caps.connected.join(", ") || "none")}</b></p>` : `<p class="sub" style="margin:0 0 10px">Asks your agent which services it can reach, so you pick something that will work.</p>`}
+        <button class="btn" id="gcaps" ${gi.connected ? "" : "disabled"}>${caps ? "Ask again" : "Ask my agent"}</button><p class="err" id="gcerr"></p></div>
+      ${gi.commands.length ? `<div class="card"><h2 style="margin-top:0">Recent requests to your agent</h2><ul class="checks">${[...gi.commands].reverse().slice(0, 8).map(cmdLine).join("")}</ul></div>` : ""}`;
     $("#gstart").onclick = () => { G = { step: 1, answers: {} }; render(); };
-    if ($("#gcopy")) wireHandover(gi.capabilities_prompt);
-    if ($("#gcapsave")) $("#gcapsave").onclick = async () => { const r = await call("genie_caps", $("#gcap").value); if (r.ok) render(); else $("#gcerr").textContent = r.error; };
+    $("#gcaps").onclick = async () => { const r = await call("genie_caps"); if (!r.ok) return $("#gcerr").textContent = r.error; render(); };
     m.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => { const a = gi.automations[+b.dataset.i], k = b.dataset.act;
-      const r = await call("genie_action", k, a.name); const box = $("#ga" + b.dataset.i);
-      if (!r.ok) { box.innerHTML = `<p class="err">${esc(r.error)}</p>`; return; }
-      box.innerHTML = `<p class="sub" style="margin:12px 0 6px">Paste this in your agent's chat.${k === "fix" ? " It includes the last problem your agent posted, if any." : ""}</p>` + handover(r.prompt, k === "fix" ? `<label>Paste the updated Automation card here</label><textarea id="gfixcard" style="min-height:70px"></textarea><button class="btn" id="gfixsave" style="margin-top:8px">Save</button><p class="err" id="gferr"></p>` : "");
-      wireHandover(r.prompt);
-      if ($("#gfixsave")) $("#gfixsave").onclick = async () => { const s = await call("genie_card", $("#gfixcard").value); if (s.ok) render(); else $("#gferr").textContent = s.error; };
-    });
+      if (k === "remove" && !confirm(`Ask your agent to remove "${a.name}"? Its lane and messages stay.`)) return;
+      b.disabled = true; const r = await call("genie_action", k, a.name); if (!r.ok) { $("#ga" + b.dataset.i).textContent = r.error; b.disabled = false; return; } render(); });
     return;
   }
   const back = `<button class="btn" id="gback">Back</button>`, nav = () => { $("#gback") && ($("#gback").onclick = () => { G.step--; render(); }); };
@@ -161,98 +152,96 @@ async function genieView(m) {
     m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">${esc(r.title)}</h2>
       ${r.fields.map(([k, q, ph]) => `<label for="gf_${k}">${esc(q)}</label><input id="gf_${k}" placeholder="${esc(ph)}" value="${esc(G.answers[k] || "")}">`).join("")}
       <label for="gname">Give it a short name</label><input id="gname" maxlength="60" placeholder="e.g. New orders" value="${esc(G.name || "")}">
-      <p class="sub" style="margin:12px 0 0">Getting data from an app: if it's one of your Base44 apps, your agent can usually read it. For other services (Google Sheets, Gmail, Notion...), connect them in your agent's settings first. If something is missing, your agent will tell you exactly what to connect.</p>
+      <p class="sub" style="margin:12px 0 0">Getting data from an app: if it's one of your Base44 apps, your agent can usually read it. For other services (Google Sheets, Gmail, Notion...), connect them in your agent's settings first. If something is missing, your agent will say exactly what to connect.</p>
       <p class="err" id="ge"></p><div class="row">${back}<button class="btn primary" id="gnext">Next</button></div></div>`;
     $("#gnext").onclick = () => { r.fields.forEach(([k]) => G.answers[k] = $("#gf_" + k).value.trim()); G.name = $("#gname").value.trim();
       if (!G.name || !G.answers.what) { $("#ge").textContent = "Fill in what you want and a short name."; return; } G.step = 3; render(); }; nav(); return;
   }
   if (G.step === 3) {
-    const free = PLAN() !== "workflows"; if (free) G.when = "ask"; G.when = G.when || "schedule";
+    G.when = G.when || "schedule";
     m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">When should it run?</h2>
-      ${free ? `<p class="sub">Your setup says your Base44 plan doesn't include workflows, so your agent runs it when you ask: Lanewire gives you a one-line "Run now" prompt. If your plan does include workflows, switch that on in Settings to unlock schedules and triggers.</p>` :
-      Object.entries(gi.when).map(([k, l]) => `<label class="radio"><input type="radio" name="gw" value="${k}" ${G.when === k ? "checked" : ""}> ${esc(l)}</label>`).join("") +
-      `<div id="gsched"><label for="gs">${G.when === "event" ? "What should trigger it?" : "How often, and when?"}</label><input id="gs" placeholder="${G.when === "event" ? "e.g. a new record in my Orders table" : "e.g. every day at 8 AM"}" value="${esc(G.schedule || "")}"></div>
-       <p class="sub" style="margin:10px 0 0">Each run that wakes your agent uses 1 message credit. A daily run is about 30 a month.</p>`}
+      ${Object.entries(gi.when).map(([k, l]) => `<label class="radio"><input type="radio" name="gw" value="${k}" ${G.when === k ? "checked" : ""}> ${esc(l)}</label>`).join("")}
+      <div id="gsched"><label for="gs">${G.when === "event" ? "What should trigger it?" : "How often, and when?"}</label><input id="gs" placeholder="${G.when === "event" ? "e.g. a new record in my Orders table" : "e.g. every day at 8 AM"}" value="${esc(G.schedule || "")}"></div>
+      <p class="sub" style="margin:10px 0 0">Each run uses your agent's message credits. A daily run is about 30 runs a month.</p>
       <p class="err" id="ge"></p><div class="row">${back}<button class="btn primary" id="gnext">Next</button></div></div>`;
     m.querySelectorAll("[name=gw]").forEach(x => x.onchange = () => { G.when = x.value; G.schedule = $("#gs")?.value; render(); });
-    if ($("#gsched")) $("#gsched").hidden = G.when === "ask";
+    $("#gsched").hidden = G.when === "ask";
     $("#gnext").onclick = () => { G.schedule = $("#gs")?.value.trim() || ""; if (G.when !== "ask" && !G.schedule) { $("#ge").textContent = "Say when it should run."; return; } G.step = 4; render(); }; nav(); return;
   }
   if (G.step === 4) {
     m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">Where should results land?</h2>
       <div class="lanepick">${lanes.map(l => `<label class="radio"><input type="radio" name="gl" value="${esc(l.name)}" ${G.lane === l.name ? "checked" : ""}><span class="swatch" style="background:${esc(l.color)}"></span> ${esc(l.name)} <span class="sub" style="margin:0">&middot; ${esc(l.purpose)}</span></label>`).join("") || `<p class="sub">You have no lanes yet. Add one in Settings first.</p>`}</div>
-      <p class="err" id="ge"></p><div class="row">${back}<button class="btn primary" id="gnext">Write the prompt</button></div></div>`;
-    $("#gnext").onclick = async () => { const c = m.querySelector("[name=gl]:checked"); if (!c) { $("#ge").textContent = "Pick a lane."; return; } G.lane = c.value;
-      const p = await call("genie_prompt", G.name, G.recipe, G.answers, G.when, G.schedule, G.lane); if (!p.ok) { $("#ge").textContent = p.error; return; } G.prompt = p.prompt; G.step = 5; render(); }; nav(); return;
+      <p class="err" id="ge"></p><div class="row">${back}<button class="btn primary" id="gnext">Send to my agent</button></div></div>`;
+    $("#gnext").onclick = async e => { const c = m.querySelector("[name=gl]:checked"); if (!c) { $("#ge").textContent = "Pick a lane."; return; } G.lane = c.value;
+      e.target.disabled = true; const p = await call("genie_create", G.name, G.recipe, G.answers, G.when, G.schedule, G.lane); e.target.disabled = false;
+      if (!p.ok) { $("#ge").textContent = p.error; return; } G.id = p.id; G.step = 5; render(); }; nav(); return;
   }
   if (G.step === 5) {
-    m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">Hand it to your agent</h2>
-      <p class="sub" style="margin-bottom:10px">Copy this, open your agent's chat, paste it there and send. Your agent builds it, runs one test that posts in <b>${esc(G.lane)}</b>, and replies with an Automation card.</p>
-      ${handover(G.prompt)}
-      <label for="gcard">Paste the Automation card your agent replies with</label><textarea id="gcard" style="min-height:90px" placeholder="LANEWIRE AUTOMATION CARD v1"></textarea>
-      <p class="err" id="ge"></p><div class="row">${back}<button class="btn primary" id="gsave">Save automation</button></div></div>`;
-    wireHandover(G.prompt);
-    $("#gsave").onclick = async () => { const s = await call("genie_card", $("#gcard").value); if (!s.ok) { $("#ge").textContent = s.error; return; } G = { step: 0 }; render(); }; nav(); return;
+    const c = gi.commands.find(x => x.id === G.id), a = gi.automations.find(x => x.name.toLowerCase() === (G.name || "").toLowerCase());
+    const done = c && c.status !== "waiting";
+    m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">${done ? (c.status === "OK" ? "Built and tested" : "Your agent hit a problem") : "Your agent is building it"}</h2>
+      ${done ? `<p class="sub">${esc(c.note || "")}</p>${a && c.status === "OK" ? `<p class="sub">${esc(a.runs)} &middot; posts in <b>${esc(a.lane)}</b>. The test run's message is in that lane.</p>` : ""}`
+        : `<p class="sub">It checks it can reach <b>${esc(G.answers.source || "the source")}</b>, builds it, runs one test that posts in <b>${esc(G.lane)}</b>, and reports back here. Usually a minute or two. You can leave this page; the result also shows under Recent requests.</p>
+           <ul class="checks">${c ? cmdLine(c) : ""}</ul>`}
+      <div class="row">${done ? `<button class="btn primary" id="gdone">${c.status === "OK" ? "Done" : "Back to the Genie"}</button>${a ? `<button class="btn" id="glane">Open ${esc(a.lane)}</button>` : ""}` : `<button class="btn" id="gdone">Leave it running</button>`}</div></div>`;
+    $("#gdone").onclick = () => { G = { step: 0 }; render(); };
+    if ($("#glane")) $("#glane").onclick = () => { G = { step: 0 }; go({ name: "lane", lane: a.lane }); };
   }
 }
 
 // ---------- wizard
-let W = { lanes: null, label: "", prompt: "", plan: null };
+let W = { lanes: null, label: "", prompt: "", sched: null, instant: "" };
 async function wizard(m) {
-  const step = view.step || 0, names = ["Welcome", "Your plan", "Your lanes", "Connect", "Paste the card", "Done"];
+  const step = view.step || 0, names = ["Welcome", "Your lanes", "Connect", "Paste the card", "Done"];
   const head = `<ol class="steps" aria-label="Setup steps">${names.map((n, i) => `<li ${i === step ? 'aria-current="step"' : ""}>${i + 1}. ${n}</li>`).join("")}</ol>`;
   const st = await call("wizard_starters");
-  if (!W.plan) W.plan = { plan: st.plan, hours: st.hours, tz: st.tz };
+  if (!W.sched) W.sched = { hours: st.hours, tz: st.tz };
   if (step === 0) {
     m.innerHTML = head + `<h1>Welcome to Lanewire</h1><p class="sub">Lanewire gives you a few labelled, two-way lanes with your Base44 Superagent. A lane is a line between you and your agent for one subject. Your agent posts into it; you answer in it. Name one for each thing you want to hear about.</p>
-      <div class="card"><p>Setup takes about five minutes: say what your plan includes, name your lanes, copy one prompt into your agent's chat, then paste its short answer back here. Nothing secret is ever typed, pasted or shown: only public keys cross over.</p>
+      <div class="card"><p>Setup takes about five minutes and is the only time you copy and paste: name your lanes, copy one prompt into your agent's chat, then paste its short answer back here. After that, everything travels through your lanes. Nothing secret is ever typed, pasted or shown: only public keys cross over.</p>
       <h2>Before you start</h2>
       <p class="sub" style="margin-bottom:10px">Lane messages are stored in your Base44 app, so Base44's terms apply to them. On every plan except Enterprise, Base44 can use app data to train AI models, with no opt-out, and Base44 may access Superagent data for support and security.</p>
       <p class="sub"><b>Don't send card numbers, health records, passwords or other sensitive data through a lane.</b> Base44's terms don't allow that without a separate agreement with them.</p>
+      <p class="sub">Your agent answers on its own using workflows, which spend your Superagent's message credits: about one per message in an Instant reply lane.</p>
       <p class="sub" style="font-size:13px">Lanewire is not made by or affiliated with Base44. Base44 and Superagent are Base44's names.</p>
       <button class="btn primary" id="n">I understand, start</button></div>`;
     $("#n").onclick = () => go({ name: "wizard", step: 1 });
   } else if (step === 1) {
-    m.innerHTML = head + `<h1>What does your plan include?</h1><p class="sub">This decides how your agent answers you. You can change it later in Settings.</p>
-      <div class="card" id="pp"></div><div class="err" id="e" role="alert"></div>
-      <div class="row"><button class="btn" id="b">Back</button><button class="btn primary" id="n">Next</button></div>`;
-    planPicker($("#pp"), W.plan);
-    $("#b").onclick = () => go({ name: "wizard", step: 0 });
-    $("#n").onclick = () => go({ name: "wizard", step: 2 });
-  } else if (step === 2) {
     W.lanes ??= st.starters.slice(0, 3).map(x => ({ ...x }));
-    m.innerHTML = head + `<h1>Name your lanes</h1><p class="sub">Start with two or three. Each one needs a name, what it's for, and how your agent should handle it. You can change them later in Settings.</p>
+    m.innerHTML = head + `<h1>Name your lanes</h1><p class="sub">Start with two or three. Each one needs a name, what it's for, and how your agent should handle it. You can change them later in Settings, without copying anything.</p>
       <div id="rows"></div><div class="row" style="margin-bottom:16px"><button class="btn" id="add" type="button">Add a lane</button></div>
-      <div class="card"><label for="lbl">Name for this computer</label><input id="lbl" maxlength="40" placeholder="e.g. Home desktop" value="${esc(W.label)}">
-      ${st.keyring ? "" : `<p class="sub" style="margin-top:12px">No system keyring was found, so this computer's key will be kept in a file only your user account can read.</p>`}</div>
+      <div class="card"><div id="sp"></div><label for="lbl">Name for this computer</label><input id="lbl" maxlength="40" value="${esc(W.label || "")}" placeholder="e.g. Home PC"></div>
       <div class="err" id="e" role="alert"></div><div class="row"><button class="btn" id="b">Back</button><button class="btn primary" id="n">Next</button></div>`;
-    const redraw = laneEditor($("#rows"), W.lanes, W.plan.plan, st.colors);
-    $("#add").onclick = () => { if (W.lanes.length < 8) { const used = W.lanes.map(l => l.name); const s = st.starters.find(x => !used.includes(x.name)) || { name: "", purpose: "", color: st.colors[W.lanes.length % st.colors.length], wake: "batched" }; W.lanes.push({ ...s }); redraw(); } };
+    const redraw = laneEditor($("#rows"), W.lanes, st.colors); schedulePicker($("#sp"), W.sched);
+    $("#add").onclick = () => { if (W.lanes.length < 8) { W.lanes.push({ name: "", purpose: "", color: st.colors[W.lanes.length % st.colors.length], wake: "batched" }); redraw(); } };
     $("#lbl").oninput = e => W.label = e.target.value;
-    $("#b").onclick = () => go({ name: "wizard", step: 1 });
-    $("#n").onclick = async () => { const r = await call("wizard_save", W.lanes, W.label, W.plan.plan, W.plan.hours, W.plan.tz); if (!r.ok) return $("#e").textContent = r.error; W.prompt = r.prompt; go({ name: "wizard", step: 3 }); };
-  } else if (step === 3) {
-    m.innerHTML = head + `<h1>Give your agent this prompt</h1><p class="sub">Open your Superagent's chat, paste this as one message and send it. It uses 1 message credit. It contains your lane names and this computer's public key. Nothing in it is secret.</p>
+    $("#b").onclick = () => go({ name: "wizard", step: 0 });
+    $("#n").onclick = async () => { const r = await call("wizard_save", W.lanes, W.label, W.sched.hours, W.sched.tz); if (!r.ok) return $("#e").textContent = r.error; W.prompt = r.prompt; go({ name: "wizard", step: 2 }); };
+  } else if (step === 2) {
+    m.innerHTML = head + `<h1>Give your agent this prompt</h1><p class="sub">Open your Superagent's chat, paste this as one message and send it. It sets up the relay, your lanes and two workflows so your agent can answer on its own. It contains your lane names and this computer's public key. Nothing in it is secret.</p>
       <div class="card"><pre class="prompt" id="pp">${esc(W.prompt)}</pre><div class="row"><button class="btn primary" id="cp">Copy prompt</button><span class="sub" style="margin:0">${W.prompt.length} characters</span></div></div>
       <div class="row"><button class="btn" id="b">Back</button><button class="btn primary" id="n">My agent replied</button></div>`;
     $("#cp").onclick = e => copy(W.prompt, e.target);
-    $("#b").onclick = () => go({ name: "wizard", step: 2 }); $("#n").onclick = () => go({ name: "wizard", step: 4 });
-  } else if (step === 4) {
+    $("#b").onclick = () => go({ name: "wizard", step: 1 }); $("#n").onclick = () => go({ name: "wizard", step: 3 });
+  } else if (step === 3) {
     m.innerHTML = head + `<h1>Paste your agent's answer</h1><p class="sub">It starts with <b>LANEWIRE CONNECTION CARD v1</b>. Lanewire then tests your agent's relay in 12 ways. This takes about half a minute.</p>
       <div class="card"><label for="cd">Connection card</label><textarea id="cd" spellcheck="false"></textarea><div class="err" id="e" role="alert"></div>
       <div class="row"><button class="btn" id="b">Back</button><button class="btn primary" id="n">Connect and test</button></div></div><div id="res" aria-live="polite"></div>`;
-    $("#b").onclick = () => go({ name: "wizard", step: 3 });
+    $("#b").onclick = () => go({ name: "wizard", step: 2 });
     $("#n").onclick = async e => { e.target.disabled = true; $("#e").textContent = ""; $("#res").innerHTML = `<p class="sub">Testing your agent's relay...</p>`;
       const r = await call("connect", $("#cd").value); e.target.disabled = false;
       $("#res").innerHTML = r.results ? `<div class="card"><ul class="checks">${r.results.map(x => `<li><span class="${x.ok ? "pass" : "fail"}">${x.ok ? "PASS" : "FAIL"}</span>${esc(x.name)}<span class="note">${esc(x.note)}</span></li>`).join("")}</ul></div>` : "";
-      if (!r.ok) return $("#e").textContent = r.error; go({ name: "wizard", step: 5 }); };
+      if (!r.ok) return $("#e").textContent = r.error; go({ name: "wizard", step: 4 }); };
   } else {
-    const wf = W.plan.plan === "workflows";
-    m.innerHTML = head + `<h1>You're connected</h1><p class="sub">Your agent passed all 12 checks.
-      ${wf ? "Instant reply lanes answer on their own, and Scheduled check lanes are answered " + hoursText(W.plan.hours) + "." : "When you write in a lane, press \"Ask my agent to check\" in that lane to get an answer."}
-      Next, tell your agent what to post in each lane: open Prompts and copy "Teach a lane".</p>
-      <div class="row"><button class="btn primary" id="n">Open my lanes</button><button class="btn" id="p">Prompts</button></div>`;
-    $("#n").onclick = () => go({ name: "home" }); $("#p").onclick = () => go({ name: "prompts" });
+    await refresh();
+    const off = S.instant === "off", unknown = S.instant === "unknown";
+    m.innerHTML = head + `<h1>You're connected</h1><p class="sub">Your agent passed all 12 checks. That was the last copy and paste.</p>
+      <div class="card">${off ? `<p><b>Your agent's plan refused the instant-reply workflow.</b> Instant reply lanes and the Genie are answered at the next scheduled check (${hoursText(S.hours)}) instead.</p>`
+        : unknown ? `<p><b>Your agent's card didn't say whether its workflows were set up.</b> Open Health and press "Ask my agent for a health check" to find out.</p>`
+        : `<p>Instant reply lanes answer within a minute or two, and "Check every few hours" lanes are answered ${hoursText(S.hours)}.</p>`}
+      <p class="sub" style="margin:0">Next: open the Automation Genie to set up your first automation, or tell your agent what to post in a lane from Setup.</p></div>
+      <div class="row"><button class="btn primary" id="n">Open my lanes</button><button class="btn" id="g">Automation Genie</button></div>`;
+    $("#n").onclick = () => go({ name: "home" }); $("#g").onclick = () => go({ name: "genie" });
   }
 }
 
@@ -260,13 +249,9 @@ async function wizard(m) {
 async function lane(m, name) {
   const l = S.lanes.find(x => x.name === name) || { name, color: "", purpose: "", wake: "batched" };
   const md = modeOf(l.wake), msgs = await call("messages", name);
-  const waiting = msgs.length && msgs[msgs.length - 1].dir === "out";
-  const askBox = PLAN() === "free" && l.wake !== "read_only"
-    ? `<div class="askbar"><div><b>${waiting ? "Your message is waiting for your agent." : "To get an answer here:"}</b>
-       copy the check line, open your agent's chat, paste it <b>there</b> and send (1 message credit). The answer appears in this lane.</div>
-       <div class="row" style="margin-top:8px"><button class="btn primary" id="ck">Copy the check line</button><button class="btn" id="oa">Open my agent's chat</button><span class="sub" style="margin:0" id="ckm" aria-live="polite"></span></div></div>` : "";
-  const note = l.wake === "wake_now" && PLAN() === "workflows" ? "Your agent wakes as soon as you send. Expect an answer within a minute or two."
-    : l.wake === "batched" && PLAN() === "workflows" ? `Your agent answers at its next scheduled check (${hoursText(S.hours)}).` : "";
+  const late = S.instant === "off" && l.wake === "wake_now";
+  const note = l.wake === "wake_now" && !late ? "Your agent wakes as soon as you send. Expect an answer within a minute or two."
+    : l.wake === "batched" || late ? `Your agent answers at its next scheduled check (${hoursText(S.hours)}).` : "";
   m.innerHTML = `<h1><span class="swatch" style="display:inline-block;background:${esc(l.color)};margin-right:8px"></span>${esc(l.name)}</h1>
     <p class="sub">${esc(l.purpose)}<br><span class="modetag">${esc(md.name)}</span> ${esc(md.short)}</p>
     <div class="msgs" role="log" aria-label="Messages in ${esc(l.name)}">${msgs.length ? msgs.map(x => `<article class="msg ${x.dir === "out" ? "out" : ""}" style="--lc:${esc(l.color)}">
@@ -274,19 +259,15 @@ async function lane(m, name) {
       <div>${esc(x.text).replace(/\n/g, "<br>")}</div>
       ${x.choices && x.question_id && !x.answered ? `<div class="choices">${x.choices.map(c => `<button class="btn" data-q="${esc(x.question_id)}" data-a="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}
       ${x.answered ? '<div class="meta" style="margin-top:6px">Answered</div>' : ""}</article>`).join("") : `<p class="empty">Nothing here yet. Your agent will post when it has something for this lane.</p>`}</div>
-    ${l.wake === "read_only" ? `<p class="sub">This is an Updates only lane: your agent posts here and you read. To reply, change the lane in Settings.</p>` : `<div class="composer">${askBox}<label for="tx">Write in ${esc(l.name)}</label><textarea id="tx" maxlength="4000"></textarea>
+    ${l.wake === "read_only" ? `<p class="sub">This is an Updates only lane: your agent posts here and you read. To reply, change the lane in Settings.</p>` : `<div class="composer"><label for="tx">Write in ${esc(l.name)}</label><textarea id="tx" maxlength="4000"></textarea>
       ${note ? `<p class="sub" style="margin:6px 0 0;font-size:13px">${note}</p>` : ""}
       <div class="err" id="e" role="alert"></div><div class="row"><button class="btn primary" id="sd">Send</button><button class="btn" id="sy">Check for new messages</button></div></div>`}
 `;
   m.querySelectorAll("[data-q]").forEach(b => b.onclick = async () => { b.disabled = true; const r = await call("send", name, b.dataset.a, b.dataset.q); report(r); go(view); });
   if ($("#sd")) { $("#sd").onclick = async e => {
-      if (/^\s*Check my Lanewire lanes now/i.test($("#tx").value)) { $("#e").textContent = "That line goes in your agent's chat, not in a lane. Use Copy the check line and Open my agent's chat below."; return; }
       e.target.disabled = true; const r = await call("send", name, $("#tx").value); e.target.disabled = false; if (report(r)) go(view); };
     $("#sy").onclick = async () => { report(await call("sync_now")); go(view); };
     $("#tx").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#sd").click(); }; }
-  if ($("#ck")) { const p = await call("prompt", "check_now");
-    $("#ck").onclick = e => { copy(p, e.target); $("#ckm").textContent = "Copied. Now open your agent's chat and paste it there."; };
-    $("#oa").onclick = async () => { const r = await call("open_agent"); $("#ckm").textContent = r.ok ? "Opened your agent's chat in your browser. Paste the line there and send." : r.error; }; }
   const last = m.querySelector(".msg:last-of-type"); if (last) last.scrollIntoView({ block: "nearest" });
 }
 function report(r) {
@@ -295,40 +276,48 @@ function report(r) {
   return r.ok;
 }
 
-// ---------- prompts
-async function promptsView(m) {
-  const kinds = [["connect", "Connect", "Pairs this computer. Safe to run again."],
-    ["change_setup", "Change setup", "After you change your plan setting or your lanes. Settings gives you this too."],
-    ["check_now", "Ask my agent to check", "Gets your agent to answer everything waiting in your lanes. 1 message credit."],
-    ["teach", "Teach a lane", "Tell your agent what to post in one lane."], ["health", "Health check", "If something seems wrong."],
-    ["revoke", "Revoke this computer", "Lost or replaced it? Paste this from any chat."]];
-  m.innerHTML = `<h1>Prompts</h1><p class="sub">Copy one into your Superagent's chat. Each is short, safe to run twice, and never contains a secret. Each one you send uses 1 message credit.</p>` +
-    kinds.map(([k, t, d]) => `<div class="card"><h2 style="margin-top:0">${t}</h2><p class="sub" style="margin-bottom:10px">${d}</p>
-      ${k === "teach" ? `<div class="row"><div style="flex:1"><label for="tl">Lane</label><select id="tl">${S.lanes.map(l => `<option>${esc(l.name)}</option>`).join("")}</select></div>
-        <div style="flex:2"><label for="tw">Post there</label><input id="tw" placeholder="e.g. failed deploys and new errors"></div><div style="flex:1"><label for="tn">When</label><input id="tn" placeholder="e.g. as they happen"></div></div>` : ""}
-      <pre class="prompt" id="p_${k}"></pre><button class="btn primary" data-copy="${k}">Copy</button></div>`).join("");
-  const fill = async k => $(`#p_${k}`).textContent = k === "teach" ? await call("prompt", k, $("#tl")?.value, $("#tw").value, $("#tn").value) : await call("prompt", k);
-  for (const [k] of kinds) await fill(k);
-  ["tl", "tw", "tn"].forEach(id => $("#" + id) && ($("#" + id).oninput = () => fill("teach")));
-  m.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copy($(`#p_${b.dataset.copy}`).textContent, b));
+// ---------- setup (the only copy-paste left: first connect, setup updates, revoking)
+async function setupView(m) {
+  const connect = await call("prompt", "connect"), revoke = await call("prompt", "revoke");
+  m.innerHTML = `<h1>Setup</h1><p class="sub">Day to day you never copy anything: lane changes, the Genie and these requests reach your agent through your lanes.</p>
+    <div class="card"><h2 style="margin-top:0">Teach a lane</h2><p class="sub" style="margin-bottom:10px">Tell your agent what to post in one lane. It confirms in that lane.</p>
+      <div class="row"><div style="flex:1"><label for="tl">Lane</label><select id="tl">${S.lanes.map(l => `<option>${esc(l.name)}</option>`).join("")}</select></div>
+      <div style="flex:2"><label for="tw">Post there</label><input id="tw" placeholder="e.g. failed deploys and new errors"></div><div style="flex:1"><label for="tn">When</label><input id="tn" placeholder="e.g. as they happen"></div></div>
+      <div class="err" id="te" role="alert"></div><button class="btn primary" id="ts" ${S.connected ? "" : "disabled"}>Send to my agent</button> <span class="ok" id="tok" aria-live="polite"></span></div>
+    <div class="card"><h2 style="margin-top:0">${S.connected ? "Update my agent's setup" : "Connect"}</h2>
+      <p class="sub" style="margin-bottom:10px">${S.connected ? "Only when Lanewire asks for it, for example after an upgrade. Safe to run again: it keeps your lanes, messages and pairing. Paste the card it replies with in the setup wizard's last step." : "Pairs this computer. The setup wizard walks you through it."}</p>
+      <pre class="prompt" id="p_c"></pre><button class="btn primary" id="cc">Copy</button>${S.connected ? ` <button class="btn" id="cw">Paste the card</button>` : ""}</div>
+    <div class="card"><h2 style="margin-top:0">Revoke this computer</h2><p class="sub" style="margin-bottom:10px">Lost or replaced it? Paste this into your agent's chat from anywhere.</p>
+      <pre class="prompt" id="p_r"></pre><button class="btn primary" id="cr">Copy</button></div>`;
+  $("#p_c").textContent = connect; $("#p_r").textContent = revoke;
+  $("#cc").onclick = e => copy(connect, e.target); $("#cr").onclick = e => copy(revoke, e.target);
+  if ($("#cw")) $("#cw").onclick = () => go({ name: "wizard", step: 3 });
+  $("#ts").onclick = async e => { e.target.disabled = true; const r = await call("teach", $("#tl").value, $("#tw").value, $("#tn").value); e.target.disabled = false;
+    if (!r.ok) return $("#te").textContent = r.error; $("#te").textContent = ""; $("#tok").textContent = "Sent. Your agent confirms in that lane."; };
 }
 
 // ---------- doctor and settings
 async function doctor(m) {
-  m.innerHTML = `<h1>Health</h1><p class="sub">Checks this computer and your agent's relay. Uses one call.</p><div class="card" id="dc"><p class="sub">Checking...</p></div>`;
+  m.innerHTML = `<h1>Health</h1><p class="sub">Checks this computer and your agent's relay. Uses one call.</p><div class="card" id="dc"><p class="sub">Checking...</p></div>
+    <div class="card"><h2 style="margin-top:0">Ask my agent for a health check</h2><p class="sub" style="margin-bottom:10px">Your agent checks its relay, the table locks and both Lanewire workflows, and answers under Automation Genie &gt; Recent requests. Uses a message credit.</p>
+      <button class="btn" id="ah" ${S.connected ? "" : "disabled"}>Ask my agent</button> <span class="ok" id="ahm" aria-live="polite"></span></div>`;
+  $("#ah").onclick = async e => { e.target.disabled = true; const r = await call("agent_health"); $("#ahm").textContent = r.ok ? "Sent. The answer appears in Automation Genie under Recent requests." : r.error; };
   const r = await call("doctor");
   $("#dc").innerHTML = `<ul class="checks">${r.checks.map(x => `<li><span class="${x.ok ? "pass" : "fail"}">${x.ok ? "OK" : "CHECK"}</span>${esc(x.name)}<span class="note">${esc(x.note)}</span></li>`).join("")}</ul>`;
 }
 async function settings(m) {
   const st = await call("wizard_starters");
-  const P = { plan: S.plan, hours: S.hours, tz: S.tz || st.tz };
+  const P = { hours: S.hours, tz: S.tz || st.tz };
   const L = S.lanes.map(l => ({ ...l }));
   m.innerHTML = `<h1>Settings</h1>
-    ${S.setup_dirty ? `<div class="card ask"><b>Your agent hasn't been told about your last change yet.</b><p class="sub" style="margin:4px 0 0">Press "Save and get the update prompt", copy it into your agent's chat, then press "I pasted it".</p></div>` : ""}
-    <div class="card"><h2 style="margin-top:0">Your plan and lanes</h2><div id="pp"></div><h2>Lanes</h2><div id="rows"></div>
+    ${S.needs_upgrade ? `<div class="card ask"><b>Your agent's setup is from an older Lanewire.</b><p class="sub" style="margin:4px 0 8px">One paste brings it up to date, so the Genie and lane changes work without copying. Your lanes, messages and pairing stay.</p><button class="btn primary" id="upg">Update my agent's setup</button></div>` : ""}
+    ${S.setup_dirty ? `<div class="card ask"><b>Your agent hasn't been told about the new check schedule yet.</b><p class="sub" style="margin:4px 0 0">Press "Save schedule" below and paste the prompt into your agent's chat.</p></div>` : ""}
+    <div class="card"><h2 style="margin-top:0">Lanes</h2><p class="sub" style="margin-bottom:10px">Changes go to your agent through your lanes when you save. Nothing to copy.</p><div id="rows"></div>
       <div class="row"><button class="btn" id="add" type="button">Add a lane</button></div>
-      <div class="err" id="e2" role="alert"></div><button class="btn primary" id="sv2">Save and get the update prompt</button>
-      <div id="up"></div></div>
+      <div class="err" id="e2" role="alert"></div><button class="btn primary" id="sv2">Save lanes</button> <span class="ok" id="okl" aria-live="polite"></span></div>
+    <div class="card"><h2 style="margin-top:0">Scheduled check</h2><div id="sp"></div>
+      <p class="sub" style="margin:6px 0 0">This lives in your agent's workflow, so changing it is a setup change: one paste.</p>
+      <div class="err" id="e4" role="alert"></div><button class="btn" id="sv4">Save schedule</button><div id="up"></div></div>
     <div class="card"><h2 style="margin-top:0">This app</h2>
     <label for="th">Theme</label><select id="th"><option value="dark">Dark</option><option value="light">Light</option></select>
     <label for="cap">Most calls a month from this computer</label><input id="cap" type="number" min="100" max="100000" value="${S.monthly_cap}">
@@ -339,14 +328,17 @@ async function settings(m) {
     <div class="card"><h2 style="margin-top:0">This computer</h2><p class="sub" style="margin:0">Key: ${esc(S.device_short)} &middot; ${S.key_storage === "file" ? "kept in a file only you can read" : "kept in your system keyring"}${S.connected ? " &middot; relay " + esc(S.relay_short) : ""}</p></div>
     <details class="card"><summary>Advanced: setup kit address</summary><p class="sub" style="margin:8px 0">Only for testing a copy of the setup kit. Paste its address, a space, then its SHA-256. Leave empty for the normal kit.</p>
       <input id="kit" placeholder="https://... 64-character SHA-256" value=""><div class="err" id="e3" role="alert"></div><button class="btn" id="sv3">Save kit address</button> <span class="sub" id="kitm">${S.kit_custom ? "Using a test kit." : "Using the normal kit."}</span></details>`;
-  let redraw;
-  P.onchange = () => { redraw = laneEditor($("#rows"), L, P.plan, st.colors); };
-  planPicker($("#pp"), P); redraw = laneEditor($("#rows"), L, P.plan, st.colors);
+  const redraw = laneEditor($("#rows"), L, st.colors); schedulePicker($("#sp"), P);
+  if ($("#upg")) $("#upg").onclick = () => go({ name: "setup" });
   $("#add").onclick = () => { if (L.length < 8) { L.push({ name: "", purpose: "", color: st.colors[L.length % st.colors.length], wake: "batched" }); redraw(); } };
-  $("#sv2").onclick = async () => { const r = await call("change_setup", L, P.plan, P.hours, P.tz); if (!r.ok) return $("#e2").textContent = r.error; $("#e2").textContent = ""; await refresh();
-    $("#up").innerHTML = `<p class="sub" style="margin-top:14px">Saved on this computer. Now copy this into your agent's chat (1 message credit) so it matches:</p><pre class="prompt" id="upp"></pre>
-      <div class="row"><button class="btn primary" id="cpu">Copy prompt</button><button class="btn" id="dn">I pasted it</button></div>`;
-    $("#upp").textContent = r.prompt; $("#cpu").onclick = e => copy(r.prompt, e.target); $("#dn").onclick = async () => { await call("setup_done"); go({ name: "settings" }); }; };
+  $("#sv2").onclick = async e => { e.target.disabled = true; const r = await call("lanes_save", L); e.target.disabled = false; if (!r.ok) return $("#e2").textContent = r.error; $("#e2").textContent = ""; await refresh();
+    $("#okl").textContent = !S.connected ? "Saved." : r.sent ? `Saved. ${r.sent} change${r.sent > 1 ? "s" : ""} sent to your agent; see Automation Genie > Recent requests.` : "No changes."; };
+  $("#sv4").onclick = async () => { const r = await call("schedule_save", P.hours, P.tz); if (!r.ok) return $("#e4").textContent = r.error; $("#e4").textContent = ""; await refresh();
+    if (!r.prompt) { $("#up").innerHTML = `<p class="ok">Saved.</p>`; return; }
+    $("#up").innerHTML = `<p class="sub" style="margin-top:14px">Saved on this computer. Copy this into your agent's chat so its workflow matches:</p><pre class="prompt" id="upp"></pre>
+      <div class="row"><button class="btn primary" id="cpu">Copy prompt</button><button class="btn" id="oa">Open my agent's chat</button><button class="btn" id="dn">I pasted it</button></div>`;
+    $("#upp").textContent = r.prompt; $("#cpu").onclick = e => copy(r.prompt, e.target);
+    $("#oa").onclick = () => call("open_agent"); $("#dn").onclick = async () => { await call("setup_done"); go({ name: "settings" }); }; };
   $("#th").value = S.theme; $("#nt").value = S.notify;
   $("#th").onchange = async e => { await call("settings_set", "theme", e.target.value); refresh(); };
   $("#sv").onclick = async () => { for (const [k, v] of [["monthly_cap", $("#cap").value], ["interval", $("#iv").value], ["notify", $("#nt").value]]) { const r = await call("settings_set", k, v); if (!r.ok) return $("#e").textContent = `${k}: ${r.error}`; } $("#e").textContent = ""; $("#okm").textContent = "Saved"; refresh(); };

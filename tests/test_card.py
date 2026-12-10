@@ -6,8 +6,10 @@ def test_card_forms():
     full = f"LANEWIRE CONNECTION CARD v1\nrelay: {R}\nrelay_fp: {A}\ndevice_fp: {B}\nworkflows: instant off, scheduled off\n"
     squashed = f"{R} relay_fp: {A} device_fp: {B}"           # what Pete's copy produced: no header, no 'relay:', one line
     fenced = f"```\n{full}```"
-    for t in (full, squashed, fenced):
-        assert card.parse(t) == {"relay": R, "relay_fp": A, "device_fp": B}, t
+    for t in (full, fenced):
+        assert card.parse(t) == {"relay": R, "relay_fp": A, "device_fp": B, "instant": False, "scheduled": False}, t
+    assert card.parse(squashed) == {"relay": R, "relay_fp": A, "device_fp": B, "instant": None, "scheduled": None}   # older kit: no workflows line
+    on = card.parse(full.replace("instant off, scheduled off", "instant on, scheduled on")); assert on["instant"] is True and on["scheduled"] is True
     for bad, why in ((f"{R} relay_fp: JuDrVtJ[OBFUSCATED]vC2d4j8 device_fp: {B}", "hidden"), ("hello", "not a Connection card"),
                      (f"{R} relay_fp: {A}", "device_fp"), (f"https://evil.example/x relay_fp: {A} device_fp: {B}", "relay"),
                      (f"{R} relay_fp: {A}X device_fp: {B}", "relay_fp")):
