@@ -1,0 +1,27 @@
+Commit IDs before and after the history rewrite of 2026-12-10 (21:00 UTC).
+One commit message and one line of CLAIMS.md were reworded in older commits. Every app, kit and installer file is
+byte-identical, and the final tree did not change. Release notes that cite an old ID mean the new ID beside it.
+
+old commit                                new commit                                subject
+e3512899ff9b28ce4552383b0a2e2ccbbaf5ce74  68c849ebc2eb63892de79c75044f7a933f128c4f  Pin the setup kit to commit d868472 with its SHA-256; private security
+d86847240b36c3bcf9a90ca94bc0d70f09d9f3b9  fd476220d0219604992c18d3821567478ee49410  Setup kit: list every kit file's SHA-256 in SKILL.md (was a placeholde
+32b379570d8e36b436088ad2f965d81423cbd092  (folded into earlier commits)             CLAIMS: drop reference to the private VCC rulebook
+845db99da2e55067330a07e16846830da659fdb7  e37ba5da1b2f5042ec9190bff7b022559ccec2b1  README: install steps as plain sections instead of a headerless table
+4c00bdbe88a5aab899eb55aa770ed509261da74b  d22c1bc45540172d09dab939067b7cf8b2448f1a  Showcase README: theme-aware banner, how-it-works and lane-mode diagra
+1664cc7f42322a8654c4032047b3ebb5a0135f36  5f96c0437a56f21dbc9cbddddae5fccac455b27f  VCC-002 0.3.1 packaging r2: NFO cites the rewritten-history commit 66e
+106e2e39691bd688e14524d830f150801c1f3777  6ae066e37832d982663772ecd153cae2ec14d213  VCC-002 Lanewire 0.3.1 r1: NFO (CP437 .nfo, UTF-8 .utf8.txt), SHA256SU
+a0c4beb1075d2dc43465f670700c196ee97e1bbe  c7e2d15aa8c1eb565ca9de18602e54f745941134  Kit: LwSchedule lets the agent (admin) add records but never read, edi
+66e6ab510582d72824b0f11d11cf06efdcbb755c  8c2c245e427bf9c0e605d49caa8f92ea3c0d6be1  Build: installer hash and artifact no longer hard-code the version
+afc78415d5c6744bd5d51ca531ab04cf76c00e71  0fda08aae6c261641cd5e5589aec6c0b2f5c4173  Lanewire 0.3.1: one Lanewire clock runs everything timed. Background r
+d0789a477790362f75af8d10620f34af747e5a09  6df897f8cddfd0547c6a426aee0f6d0829bcc220  Lanewire 0.3.0: no copy-paste after setup. Genie, lane changes, Teach 
+47c8f2efd5fa67f97b174ca797506f9a3c610c7b  dde2e8fc4abdf507274d27770461567f85f2348c  VCC-002 0.2.0 packaging r2 (REPACK): the .nfo is now true CP437 bytes 
+b7f90aa1640ebd0a20b11844f3a084a393512ada  abbc542690a2ba24f06937fcd19aafa86b5230df  VCC-002 Lanewire 0.2.0 r1: NFO (UTF-8 and CP437), plain twin, SHA256SU
+c98c8aa190ed71b08a78d9cbfe36cace3b7cc5b0  74ee21538fdd45516fd0f2266b5c5fdf34ac95da  Pin the Windows toolchain; claims table in the release format; honest 
+08e81844847a609ee1883ff88652e8dea0b01133  08e81844847a609ee1883ff88652e8dea0b01133  Lanewire 0.2.0: Automation Genie, refreshed palette, About panel with 
+e80bc9bcab256d5e0128df9ff037841fd35514bc  e80bc9bcab256d5e0128df9ff037841fd35514bc  Clearer Ask-my-agent flow with Open my agent chat; tolerant Connection
+85b5883bb37d21bb24cef10d171e3f686db4bc48  85b5883bb37d21bb24cef10d171e3f686db4bc48  Windows: ship the time zone database (tzdata); smoke-test it
+7fbc1388441d203247cffa190648c8aad2b5e4e2  7fbc1388441d203247cffa190648c8aad2b5e4e2  Real waking with workflows, plan switch, plain-language lane modes, As
+83ceb1304b2b5efdfd32b81f49b523063651584d  83ceb1304b2b5efdfd32b81f49b523063651584d  Keep internal review notes out of the repo
+a83e91ab54b45d7d1677f2b5075be024962c2561  a83e91ab54b45d7d1677f2b5075be024962c2561  Base44 terms compliance: privacy and sensitive-data notices, trademark
+38688958220243fa097f44fe1966a2a92f21a1e1  38688958220243fa097f44fe1966a2a92f21a1e1  Windows: separate console program for the command line; smoke-test the
+485d8cc95dcc5b96ad53fac9d10311ce6ea8256b  485d8cc95dcc5b96ad53fac9d10311ce6ea8256b  Lanewire v0.1.0 in testing: relay, agent kit, desktop app, Windows bui
