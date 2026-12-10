@@ -12,11 +12,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.12.10"
+          architecture: x64
       - name: Offline tests
         run: |
-          python -m pip install --upgrade pip
-          pip install cryptography keyring
+          python -m pip install pip==26.3.1
+          pip install -r packaging/windows/requirements-windows.txt
           python tests/test_sync_offline.py
           python tests/test_prompts.py
           python tests/test_card.py
@@ -24,7 +25,7 @@ jobs:
       - name: Build app
         working-directory: packaging/windows
         run: |
-          pip install pyinstaller pywebview cryptography keyring tzdata
+          pip freeze > build-freeze.txt; Get-Content build-freeze.txt
           pyinstaller --noconfirm lanewire.spec
       - name: Smoke test (command line prints a public key; window stays up)
         working-directory: packaging/windows

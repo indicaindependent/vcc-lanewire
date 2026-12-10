@@ -1,5 +1,5 @@
 ; Lanewire per-user installer. No admin rights. Installs, then opens the first-run wizard. Built with NSIS 3.
-; Uninstall keeps %LOCALAPPDATA%\Lanewire (history, settings). The device key lives in Windows Credential Manager.
+; Uninstall keeps %USERPROFILE%\.config\lanewire (history.db, config.toml). The device key lives in Windows Credential Manager.
 Unicode true
 !define APPNAME "Lanewire"
 !ifndef VERSION
