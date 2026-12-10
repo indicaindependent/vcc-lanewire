@@ -1,0 +1,172 @@
+"""Everything the window can ask for. Each public method is called from JavaScript and returns plain JSON data.
+Nothing here ever returns the private key or any secret."""
+import json, os, time, threading
+from pathlib import Path
+from .. import proto, card, config, prompts, selftest, APP_NAME
+from ..keys import KeyStore, keyring_available
+from ..client import Client, RelayError, RelayBusy
+from ..store import Store
+from ..sync import Syncer
+
+STARTERS = [
+    {"name": "Daily brief", "purpose": "One short summary each morning", "color": "#4ADE80", "wake": "read_only"},
+    {"name": "Approvals", "purpose": "Ask me before you spend or send anything", "color": "#F5A524", "wake": "wake_now"},
+    {"name": "My app", "purpose": "Builds, errors and deploys", "color": "#60A5FA", "wake": "batched"},
+    {"name": "Errands", "purpose": "Things you are doing for me, and when they are done", "color": "#C084FC", "wake": "batched"},
+]
+COLORS = ["#4ADE80", "#F5A524", "#60A5FA", "#C084FC", "#FB7185", "#2DD4BF", "#E5E7EB"]
+
+def _kit():
+    k = json.loads((Path(__file__).resolve().parents[1] / "kit.json").read_text())
+    return os.environ.get("LANEWIRE_KIT_URL", k["skill_url"]), os.environ.get("LANEWIRE_KIT_SHA", k["skill_sha256"])
+
+class Api:
+    def __init__(self, home: Path | None = None):
+        if home: os.environ["LANEWIRE_HOME"] = str(home)
+        self.home = config.home(); self.home.mkdir(parents=True, exist_ok=True)
+        self.st = Store(self.home / "history.db"); self._lock = threading.Lock(); self._focused = True
+        self._priv = None; self._client = None; self._sync = None
+
+    # ---- key and connection
+    def _key(self):
+        if self._priv is None:
+            use_file = self.st.get("key_storage") == "file" or not keyring_available()
+            self._priv = KeyStore(file_path=(self.home / "device.key") if use_file else None).load_or_create()
+            self.st.set("key_storage", "file" if use_file else "keyring")
+        return self._priv
+    def _connected(self):
+        if self._client is None and (self.home / "config.toml").exists():
+            cfg = config.load(); self._cfg = cfg
+            self._client = Client(cfg["relay"], self._key(), cfg["relay_jwk"])
+            self._sync = Syncer(self._client, self.st, int(self.st.get("monthly_cap", cfg.get("monthly_cap", 3000))))
+        return self._client
+
+    # ---- read
+    def status(self):
+        c = self._connected(); jwk = proto.pub_jwk(self._key().public_key()); fp = proto.thumbprint(jwk)
+        lanes = json.loads(self.st.get("lanes", "[]"))
+        unread = {l: n for l, n in self.st.db.execute("select lane, count(*) from msg where dir='in' and read=0 group by lane").fetchall()}
+        need = {l: n for l, n in self.st.db.execute("select lane, count(*) from msg where dir='in' and read=0 and kind='needs_you' group by lane").fetchall()}
+        last = self.st.get("last_success")
+        return {"app": APP_NAME, "connected": bool(c), "label": self.st.get("label", ""), "device_short": proto.short_fp(fp),
+                "relay_short": proto.short_fp(self._cfg["relay_fp"]) if c else "", "lanes": lanes,
+                "unread": unread, "needs_you": need, "calls_used": self.st.calls_used(),
+                "monthly_cap": int(self.st.get("monthly_cap", 3000)), "interval": int(self.st.get("interval", 300)),
+                "last_sync": int(last) if last else None, "busy_until": int(self.st.get("busy_until", "0") or 0),
+                "theme": self.st.get("theme", "dark"), "key_storage": self.st.get("key_storage", "keyring"),
+                "notify": self.st.get("notify", "off")}
+    def messages(self, lane):
+        rows = self.st.db.execute("select id,dir,kind,text,question_id,choices,created,read from msg where lane=? order by created", (lane,)).fetchall()
+        answered = {r[0] for r in self.st.db.execute("select in_reply_to from queue where in_reply_to != ''").fetchall()}
+        out = [{"id": i, "dir": d, "kind": k, "text": t, "question_id": q, "choices": json.loads(c or "null"), "created": cr,
+                "answered": bool(q and q in answered)} for i, d, k, t, q, c, cr, rd in rows]
+        self.st.db.execute("update msg set read=1 where lane=? and dir='in'", (lane,)); self.st.db.commit()
+        return out
+
+    def summaries(self):
+        out = {}
+        for lane, kind, text, created in self.st.db.execute("select lane, kind, text, created from msg m where created = (select max(created) from msg where lane=m.lane)").fetchall():
+            out[lane] = {"kind": kind, "text": text[:140], "created": created}
+        return out
+
+    # ---- wizard
+    def wizard_starters(self): return {"starters": STARTERS, "colors": COLORS, "keyring": keyring_available()}
+    def wizard_save(self, lanes, label):
+        clean = []
+        for l in lanes[:8]:
+            name = str(l.get("name", "")).strip()[:40]; purpose = str(l.get("purpose", "")).strip()[:120]
+            if not name or not purpose: return {"ok": False, "error": "Every lane needs a name and a one-line purpose."}
+            if any(x["name"].lower() == name.lower() for x in clean): return {"ok": False, "error": f'Two lanes are called "{name}".'}
+            clean.append({"name": name, "purpose": purpose, "color": l.get("color") if l.get("color") in COLORS else COLORS[0],
+                          "wake": l.get("wake") if l.get("wake") in ("wake_now", "batched", "read_only") else "batched"})
+        if not clean: return {"ok": False, "error": "Add at least one lane."}
+        label = (str(label).strip() or "My computer")[:40]
+        self.st.set("lanes", json.dumps(clean)); self.st.set("label", label)
+        return {"ok": True, "prompt": self.prompt("connect")}
+    def connect(self, card_text):
+        try: f = card.parse(card_text)
+        except ValueError as e: return {"ok": False, "error": str(e)}
+        jwk = proto.pub_jwk(self._key().public_key()); fp = proto.thumbprint(jwk)
+        if f["device_fp"] != fp: return {"ok": False, "error": "This card was made for a different computer. Paste the card your agent wrote for this one."}
+        c = Client(f["relay"], self._key())
+        try: h = c.hello()
+        except (RelayError, OSError) as e: return {"ok": False, "error": f"Could not reach your agent's relay: {e}"}
+        if h["relay_fp"] != f["relay_fp"]: return {"ok": False, "error": "The relay at that address is not the one on the card. Nothing was saved."}
+        c.relay_jwk = h["relay_jwk"]
+        writable = [l["name"] for l in json.loads(self.st.get("lanes", "[]")) if l["wake"] != "read_only"]
+        res = selftest.run(c, writable[0] if writable else "")
+        ok = all(r[1] for r in res)
+        if ok:
+            config.save(f["relay"], f["relay_fp"], h["relay_jwk"], int(self.st.get("monthly_cap", 3000)), int(self.st.get("interval", 300)))
+            self._client = None; self._connected()
+        return {"ok": ok, "results": [{"name": n, "ok": o, "note": note} for n, o, note in res],
+                "error": "" if ok else "Some checks failed, so nothing was saved. Run the Health prompt in your agent and try again."}
+
+    # ---- talk
+    def send(self, lane, text, reply_to=None):
+        text = str(text).strip()
+        if not text: return {"ok": False, "error": "Write something first."}
+        if len(text) > 4000: return {"ok": False, "error": "That is over 4,000 characters."}
+        self.st.enqueue(lane, text, reply_to); return self.sync_now()
+    def sync_now(self):
+        if not self._connected(): return {"ok": False, "error": "Not connected yet."}
+        with self._lock: return self._sync.run_safe(manual=True)
+    def tick(self, focused):
+        """Called by the window every 15 s. Decides itself whether a network call is due."""
+        if not self._connected(): return {"ok": True, "skipped": True}
+        base = 30 if focused else max(300, int(self.st.get("interval", 300)))
+        last = int(self.st.get("last_attempt", "0") or 0)
+        if time.time() - last < self._sync.next_interval(base): return {"ok": True, "skipped": True}
+        self.st.set("last_attempt", str(int(time.time())))
+        before = self._need_counts()
+        with self._lock: r = self._sync.run_safe()
+        after = self._need_counts()
+        grew = [l for l, n in after.items() if n > before.get(l, 0)]
+        total = sum(after.values()); self._title(total)
+        if grew and self.st.get("notify", "off") == "needs_you":
+            from .notify import attention; r["attention"] = attention(grew)
+        r["needs_you_total"] = total
+        return r
+    def _need_counts(self):
+        return {l: n for l, n in self.st.db.execute("select lane, count(*) from msg where dir='in' and read=0 and kind='needs_you' group by lane").fetchall()}
+    def _title(self, n):
+        try:
+            import webview
+            if webview.windows: webview.windows[0].set_title(f"({n}) Lanewire" if n else "Lanewire")
+        except Exception:
+            pass
+
+    # ---- prompts, doctor, settings
+    def prompt(self, kind, lane=None, what="", when=""):
+        lanes = json.loads(self.st.get("lanes", "[]")); label = self.st.get("label", "My computer")
+        jwk = proto.pub_jwk(self._key().public_key()); fp = proto.thumbprint(jwk); url, sha = _kit()
+        if kind == "connect": return prompts.connect(lanes, fp, json.dumps(jwk, separators=(",", ":")), label, url, sha)
+        if kind == "change_lanes": return prompts.change_lanes(lanes)
+        if kind == "teach":
+            l = next((x for x in lanes if x["name"] == lane), lanes[0] if lanes else None)
+            return prompts.teach(l, what or "<what you want here>", when or "<when>") if l else ""
+        if kind == "health": return prompts.health()
+        if kind == "revoke": return prompts.revoke(fp, label)
+        return ""
+    def doctor(self):
+        if not self._connected(): return {"checks": [{"name": "connected", "ok": False, "note": "run the setup wizard"}]}
+        out = []; t0 = time.time()
+        try:
+            self.st.count_call(); h = self._client.hello()
+            out.append({"name": "Relay reachable", "ok": True, "note": f"{int((time.time()-t0)*1000)} ms"})
+            out.append({"name": "Relay key matches the one pinned at setup", "ok": h["relay_fp"] == self._cfg["relay_fp"], "note": proto.short_fp(h["relay_fp"])})
+            skew = abs(h["ts"] - time.time()); out.append({"name": "Clock within 4 minutes of the relay", "ok": skew < 240, "note": f"{skew:.0f} s off"})
+        except RelayBusy as e: out.append({"name": "Relay reachable", "ok": False, "note": f"busy, try again in {e.retry_after} s"})
+        except (RelayError, OSError) as e: out.append({"name": "Relay reachable", "ok": False, "note": str(e)[:120]})
+        used, cap = self.st.calls_used(), int(self.st.get("monthly_cap", 3000))
+        out.append({"name": "Monthly call budget", "ok": used < cap, "note": f"{used} of {cap} used"})
+        q = len(self.st.pending()); out.append({"name": "Messages waiting to send", "ok": q == 0, "note": str(q)})
+        out.append({"name": "Key storage", "ok": True, "note": "system keyring" if self.st.get("key_storage") == "keyring" else "file only you can read (no keyring found)"})
+        return {"checks": out}
+    def settings_set(self, key, value):
+        allowed = {"theme": ("dark", "light"), "notify": ("off", "needs_you")}
+        if key in allowed and value in allowed[key]: self.st.set(key, value)
+        elif key == "monthly_cap" and str(value).isdigit() and 100 <= int(value) <= 100000: self.st.set(key, str(int(value))); self._client = None
+        elif key == "interval" and str(value).isdigit() and 60 <= int(value) <= 3600: self.st.set(key, str(int(value)))
+        else: return {"ok": False, "error": "Not a valid setting."}
+        return {"ok": True}

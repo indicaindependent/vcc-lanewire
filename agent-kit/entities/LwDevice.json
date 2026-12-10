@@ -1,0 +1,31 @@
+{
+  "name": "LwDevice",
+  "type": "object",
+  "properties": {
+    "device_fp": {
+      "type": "string"
+    },
+    "device_jwk": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "cursor": {
+      "type": "string"
+    },
+    "revoked": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "device_fp",
+    "device_jwk"
+  ],
+  "rls": {
+    "create": false,
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

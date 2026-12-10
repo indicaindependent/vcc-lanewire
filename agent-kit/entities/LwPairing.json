@@ -1,0 +1,29 @@
+{
+  "name": "LwPairing",
+  "type": "object",
+  "properties": {
+    "device_fp": {
+      "type": "string"
+    },
+    "device_jwk": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "device_fp",
+    "device_jwk"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

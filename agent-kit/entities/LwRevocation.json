@@ -1,0 +1,25 @@
+{
+  "name": "LwRevocation",
+  "type": "object",
+  "properties": {
+    "device_fp": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "device_fp"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "LwLane",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string"
+    },
+    "color": {
+      "type": "string"
+    },
+    "wake": {
+      "type": "string",
+      "enum": [
+        "wake_now",
+        "batched",
+        "read_only"
+      ]
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "name": "LwInbox",
+  "type": "object",
+  "properties": {
+    "lane": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string"
+    },
+    "device_fp": {
+      "type": "string"
+    },
+    "device_label": {
+      "type": "string"
+    },
+    "in_reply_to": {
+      "type": "string"
+    },
+    "sent_ts": {
+      "type": "number"
+    },
+    "handled": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "lane",
+    "text"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

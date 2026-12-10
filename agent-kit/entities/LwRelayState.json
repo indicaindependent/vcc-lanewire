@@ -1,0 +1,18 @@
+{
+  "name": "LwRelayState",
+  "type": "object",
+  "properties": {
+    "relay_jwk": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "relay_jwk"
+  ],
+  "rls": {
+    "create": false,
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

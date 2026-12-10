@@ -1,0 +1,43 @@
+{
+  "name": "LwOutbox",
+  "type": "object",
+  "properties": {
+    "lane": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "update",
+        "heads_up",
+        "needs_you"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "question_id": {
+      "type": "string"
+    },
+    "choices": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "lane",
+    "text"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

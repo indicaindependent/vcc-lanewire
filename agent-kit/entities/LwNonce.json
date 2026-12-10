@@ -1,0 +1,24 @@
+{
+  "name": "LwNonce",
+  "type": "object",
+  "properties": {
+    "nonce": {
+      "type": "string"
+    },
+    "dev": {
+      "type": "string"
+    },
+    "ts": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "nonce"
+  ],
+  "rls": {
+    "create": false,
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

@@ -1,0 +1,43 @@
+name: build-windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Offline tests
+        run: |
+          python -m pip install --upgrade pip
+          pip install cryptography keyring
+          python tests/test_sync_offline.py
+          python tests/test_prompts.py
+      - name: Build app
+        working-directory: packaging/windows
+        run: |
+          pip install pyinstaller pywebview cryptography keyring
+          pyinstaller --noconfirm lanewire.spec
+      - name: Smoke test (frozen CLI starts and prints a public key)
+        working-directory: packaging/windows
+        run: |
+          $env:LANEWIRE_HOME = "$env:RUNNER_TEMP\lwhome"
+          .\dist\Lanewire\Lanewire.exe hello-agent --key-file "$env:RUNNER_TEMP\smoke.pem" > out.txt; Get-Content out.txt
+          if (-not (Select-String -Path out.txt -Pattern "device_fp:")) { exit 1 }
+      - name: Installer
+        working-directory: packaging/windows
+        run: |
+          choco install nsis -y --no-progress
+          & "C:\Program Files (x86)\NSIS\makensis.exe" Lanewire-Setup.nsi
+          Get-FileHash Lanewire-Setup-0.1.0.exe -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lanewire-Setup-0.1.0
+          path: packaging/windows/Lanewire-Setup-0.1.0.exe
+          retention-days: 14
