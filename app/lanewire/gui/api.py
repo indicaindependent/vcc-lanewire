@@ -2,7 +2,7 @@
 Nothing here ever returns the private key or any secret."""
 import json, os, time, threading
 from pathlib import Path
-from .. import proto, card, config, prompts, selftest, APP_NAME
+from .. import proto, card, config, prompts, selftest, genie, APP_NAME, __version__
 from ..keys import KeyStore, keyring_available
 from ..client import Client, RelayError, RelayBusy
 from ..store import Store
@@ -149,6 +149,54 @@ class Api:
         m = re.match(r"https://base44\.app/api/apps/([0-9a-f]{24})/functions/", self._cfg["relay"])
         if not m: return {"ok": False, "error": "Could not work out your agent's address."}
         webbrowser.open("https://app.base44.com/superagent/" + m.group(1)); return {"ok": True}
+    # ---- about
+    ABOUT_LINKS = ("https://github.com/indicaindependent",)
+    def about(self):
+        return {"version": __version__, "badge": "https://badge.osintnet.uk/badge.svg?dynamic", "github": self.ABOUT_LINKS[0]}
+    def open_url(self, url):
+        import webbrowser
+        if url not in self.ABOUT_LINKS: return {"ok": False}
+        webbrowser.open(url); return {"ok": True}
+
+    # ---- automation genie
+    def _autos(self): return json.loads(self.st.get("automations", "[]"))
+    def _save_autos(self, a): self.st.set("automations", json.dumps(a))
+    def genie_info(self):
+        caps = json.loads(self.st.get("caps", "null") or "null")
+        return {"recipes": genie.RECIPES, "when": genie.WHEN, "caps": caps, "automations": self._autos(),
+                "capabilities_prompt": genie.capabilities()}
+    def genie_caps(self, text):
+        try: c = genie.parse_capabilities(text)
+        except ValueError as e: return {"ok": False, "error": str(e)}
+        self.st.set("caps", json.dumps(c)); return {"ok": True, "caps": c}
+    def genie_prompt(self, name, recipe, answers, when, schedule, lane):
+        if not str(name).strip(): return {"ok": False, "error": "Give it a short name first."}
+        lanes = [l["name"] for l in json.loads(self.st.get("lanes", "[]"))]
+        if lane not in lanes: return {"ok": False, "error": "Pick one of your lanes."}
+        return {"ok": True, "prompt": genie.build(name, recipe, answers or {}, when, schedule, lane, self.st.get("plan", "free"))}
+    def genie_card(self, text):
+        try: a = genie.parse_card(text)
+        except ValueError as e: return {"ok": False, "error": str(e)}
+        autos = [x for x in self._autos() if x["name"] != a["name"]]
+        a["paused"] = False; a["added"] = int(time.time()); autos.append(a); self._save_autos(autos)
+        return {"ok": True, "automation": a}
+    def genie_action(self, kind, name):
+        a = next((x for x in self._autos() if x["name"] == name), None)
+        if not a: return {"ok": False, "error": "That automation isn't on this computer."}
+        last = ""
+        if kind == "fix":
+            r = self.st.db.execute("select text from msg where lane=? and dir='in' and kind='heads_up' order by created desc limit 1", (a["lane"],)).fetchone()
+            last = r[0] if r else ""
+        try: p = genie.action(kind, a, last)
+        except ValueError: return {"ok": False, "error": "Unknown action."}
+        if kind in ("pause", "resume", "remove"):
+            autos = self._autos()
+            if kind == "remove": autos = [x for x in autos if x["name"] != name]
+            else:
+                for x in autos:
+                    if x["name"] == name: x["paused"] = kind == "pause"
+            self._save_autos(autos)
+        return {"ok": True, "prompt": p}
     def setup_done(self): self.st.set("setup_dirty", "0"); return {"ok": True}
     def connect(self, card_text):
         try: f = card.parse(card_text)

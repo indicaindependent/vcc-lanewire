@@ -19,3 +19,4 @@ tests/shoot.sh
 TOS-REVIEW-*.md
 parts-bak/
 PLAN-*.md
+.shot-home/

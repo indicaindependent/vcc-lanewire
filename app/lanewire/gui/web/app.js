@@ -94,12 +94,13 @@ function go(v) { view = v; render(); refresh(); $("#main").focus(); }
 async function render() {
   const m = $("#main");
   if (!S) await refresh();
-  if (!S.connected && !["prompts", "settings", "doctor"].includes(view.name) && view.name !== "wizard") view = { name: "wizard", step: 0 };
+  if (!S.connected && !["prompts", "settings", "doctor", "genie"].includes(view.name) && view.name !== "wizard") view = { name: "wizard", step: 0 };
   if (view.name === "wizard") return wizard(m);
   if (view.name === "lane") return lane(m, view.lane);
   if (view.name === "prompts") return promptsView(m);
   if (view.name === "doctor") return doctor(m);
   if (view.name === "settings") return settings(m);
+  if (view.name === "genie") return genieView(m);
   const sm = await call("summaries");
   m.innerHTML = `<h1>Your lanes</h1><p class="sub">A gold count means your agent has a question waiting for you.</p><div class="grid">` +
     S.lanes.map(l => { const s = sm[l.name], n = S.needs_you[l.name] || 0, u = S.unread[l.name] || 0;
@@ -107,7 +108,92 @@ async function render() {
         ${n ? `<span class="count need">${n} need${n > 1 ? "" : "s"} you</span>` : u ? `<span class="count">${u} new</span>` : ""}</div>
         <div class="sub" style="margin:4px 0 10px">${esc(l.purpose)} &middot; ${esc(modeOf(l.wake).name)}</div>
         <div class="last">${s ? `${s.kind === "reply" ? "You: " : ""}${esc(s.text)}<div class="meta">${esc(localTime(s.created))}</div>` : "Nothing yet."}</div></button>`; }).join("") + `</div>`;
-  m.querySelectorAll(".tile").forEach(b => b.onclick = () => go({ name: "lane", lane: b.dataset.lane }));
+  const gi = await call("genie_info");
+  m.insertAdjacentHTML("beforeend", gi.automations.length
+    ? `<h2>Automations</h2><div class="grid">${gi.automations.map(a => `<button class="tile auto" data-g="1"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b>${statusTag(a)}</div><div class="sub" style="margin:4px 0 0">${esc(a.runs)} &middot; posts in ${esc(a.lane)}</div></button>`).join("")}</div>`
+    : `<div class="card genie-cta"><div><b>Set up your first automation</b><p class="sub" style="margin:4px 0 0">The Automation Genie walks you through it one question at a time and writes the prompts for you.</p></div><button class="btn primary" data-g="1">Open the Genie</button></div>`);
+  m.querySelectorAll(".tile[data-lane]").forEach(b => b.onclick = () => go({ name: "lane", lane: b.dataset.lane }));
+  m.querySelectorAll("[data-g]").forEach(b => b.onclick = () => go({ name: "genie" }));
+}
+const statusTag = a => a.paused ? '<span class="tag">PAUSED</span>' : a.status === "OK" ? '<span class="tag okt">WORKING</span>' : '<span class="tag heads">NEEDS A FIX</span>';
+
+// ---------- Automation Genie
+let G = { step: 0 };
+async function genieView(m) {
+  const gi = await call("genie_info"), lanes = S.lanes;
+  const steps = ["Start", "Pick", "Details", "When", "Lane", "Hand it over"];
+  const head = `<h1>Automation Genie</h1><p class="sub">Your agent does the work. The Genie asks a few plain questions, writes the prompt, and keeps it safe: no passwords in lanes, and your agent asks before it spends or sends anything.</p>
+    ${G.step ? `<ol class="steps">${steps.map((s, i) => `<li ${i === G.step ? 'aria-current="step"' : ""}>${i}. ${s}</li>`).join("")}</ol>` : ""}`;
+  const handover = (p, after = "") => `<pre class="prompt" id="gp">${esc(p)}</pre><div class="row"><button class="btn primary" id="gcopy">Copy prompt</button><button class="btn" id="gopen">Open my agent's chat</button><span class="sub" style="margin:0" id="gm" aria-live="polite"></span></div>${after}`;
+  const wireHandover = p => { $("#gcopy").onclick = e => { copy(p, e.target); $("#gm").textContent = "Copied. Paste it into your agent's chat (1 message credit)."; };
+    $("#gopen").onclick = async () => { const r = await call("open_agent"); $("#gm").textContent = r.ok ? "Opened your agent's chat." : r.error; }; };
+  if (G.step === 0) {
+    const caps = gi.caps;
+    m.innerHTML = head + (gi.automations.length ? `<h2>Your automations</h2>` + gi.automations.map((a, i) => `<div class="card auto-card"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b>${statusTag(a)}</div>
+        <p class="sub" style="margin:4px 0 10px">${esc(a.runs)} &middot; posts in <b>${esc(a.lane)}</b>${a.note ? ` &middot; ${esc(a.note)}` : ""}</p>
+        <div class="row">${[["run", "Run now"], ["explain", "Explain it"], ["fix", "Fix it"], [a.paused ? "resume" : "pause", a.paused ? "Resume" : "Pause"], ["remove", "Remove"]].map(([k, l]) => `<button class="btn sm" data-act="${k}" data-i="${i}">${l}</button>`).join("")}</div><div id="ga${i}"></div></div>`).join("") : "")
+      + `<div class="card"><h2 style="margin-top:0">${gi.automations.length ? "Add another" : "Start your first automation"}</h2>
+        <p class="sub" style="margin-bottom:12px">Takes about two minutes and two message credits: one to build and test it, and one optional check of what your agent can do first.</p>
+        <div class="row"><button class="btn primary" id="gstart">Start</button></div></div>
+      <div class="card"><h2 style="margin-top:0">Optional: what can my agent do?</h2>
+        ${caps ? `<p class="sub" style="margin:0 0 10px">Last check: workflows <b>${caps.workflows ? "yes" : "no"}</b> &middot; Base44 apps <b>${caps.base44_apps ? "yes" : "no"}</b> &middot; connected: <b>${esc(caps.connected.join(", ") || "none")}</b></p>` : `<p class="sub" style="margin:0 0 10px">Asks your agent which services it can reach, so you pick something that will work. 1 message credit.</p>`}
+        <details><summary>${caps ? "Check again" : "Check now"}</summary>${handover(gi.capabilities_prompt)}
+        <label for="gcap">Paste the Capabilities card your agent replies with</label><textarea id="gcap" style="min-height:70px"></textarea><button class="btn" id="gcapsave" style="margin-top:8px">Save</button><p class="err" id="gcerr"></p></details></div>`;
+    $("#gstart").onclick = () => { G = { step: 1, answers: {} }; render(); };
+    if ($("#gcopy")) wireHandover(gi.capabilities_prompt);
+    if ($("#gcapsave")) $("#gcapsave").onclick = async () => { const r = await call("genie_caps", $("#gcap").value); if (r.ok) render(); else $("#gcerr").textContent = r.error; };
+    m.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => { const a = gi.automations[+b.dataset.i], k = b.dataset.act;
+      const r = await call("genie_action", k, a.name); const box = $("#ga" + b.dataset.i);
+      if (!r.ok) { box.innerHTML = `<p class="err">${esc(r.error)}</p>`; return; }
+      box.innerHTML = `<p class="sub" style="margin:12px 0 6px">Paste this in your agent's chat.${k === "fix" ? " It includes the last problem your agent posted, if any." : ""}</p>` + handover(r.prompt, k === "fix" ? `<label>Paste the updated Automation card here</label><textarea id="gfixcard" style="min-height:70px"></textarea><button class="btn" id="gfixsave" style="margin-top:8px">Save</button><p class="err" id="gferr"></p>` : "");
+      wireHandover(r.prompt);
+      if ($("#gfixsave")) $("#gfixsave").onclick = async () => { const s = await call("genie_card", $("#gfixcard").value); if (s.ok) render(); else $("#gferr").textContent = s.error; };
+    });
+    return;
+  }
+  const back = `<button class="btn" id="gback">Back</button>`, nav = () => { $("#gback") && ($("#gback").onclick = () => { G.step--; render(); }); };
+  if (G.step === 1) {
+    m.innerHTML = head + `<div class="grid">${Object.entries(gi.recipes).map(([k, r]) => `<button class="tile recipe" data-r="${k}" aria-pressed="${G.recipe === k}"><b>${esc(r.title)}</b><div class="sub" style="margin:6px 0 0">${esc(r.blurb)}</div></button>`).join("")}</div><div class="row" style="margin-top:18px">${back}</div>`;
+    m.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { G.recipe = b.dataset.r; G.step = 2; render(); }); nav(); return;
+  }
+  const r = gi.recipes[G.recipe];
+  if (G.step === 2) {
+    m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">${esc(r.title)}</h2>
+      ${r.fields.map(([k, q, ph]) => `<label for="gf_${k}">${esc(q)}</label><input id="gf_${k}" placeholder="${esc(ph)}" value="${esc(G.answers[k] || "")}">`).join("")}
+      <label for="gname">Give it a short name</label><input id="gname" maxlength="60" placeholder="e.g. New orders" value="${esc(G.name || "")}">
+      <p class="sub" style="margin:12px 0 0">Getting data from an app: if it's one of your Base44 apps, your agent can usually read it. For other services (Google Sheets, Gmail, Notion...), connect them in your agent's settings first. If something is missing, your agent will tell you exactly what to connect.</p>
+      <p class="err" id="ge"></p><div class="row">${back}<button class="btn primary" id="gnext">Next</button></div></div>`;
+    $("#gnext").onclick = () => { r.fields.forEach(([k]) => G.answers[k] = $("#gf_" + k).value.trim()); G.name = $("#gname").value.trim();
+      if (!G.name || !G.answers.what) { $("#ge").textContent = "Fill in what you want and a short name."; return; } G.step = 3; render(); }; nav(); return;
+  }
+  if (G.step === 3) {
+    const free = PLAN() !== "workflows"; if (free) G.when = "ask"; G.when = G.when || "schedule";
+    m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">When should it run?</h2>
+      ${free ? `<p class="sub">Your setup says your Base44 plan doesn't include workflows, so your agent runs it when you ask: Lanewire gives you a one-line "Run now" prompt. If your plan does include workflows, switch that on in Settings to unlock schedules and triggers.</p>` :
+      Object.entries(gi.when).map(([k, l]) => `<label class="radio"><input type="radio" name="gw" value="${k}" ${G.when === k ? "checked" : ""}> ${esc(l)}</label>`).join("") +
+      `<div id="gsched"><label for="gs">${G.when === "event" ? "What should trigger it?" : "How often, and when?"}</label><input id="gs" placeholder="${G.when === "event" ? "e.g. a new record in my Orders table" : "e.g. every day at 8 AM"}" value="${esc(G.schedule || "")}"></div>
+       <p class="sub" style="margin:10px 0 0">Each run that wakes your agent uses 1 message credit. A daily run is about 30 a month.</p>`}
+      <p class="err" id="ge"></p><div class="row">${back}<button class="btn primary" id="gnext">Next</button></div></div>`;
+    m.querySelectorAll("[name=gw]").forEach(x => x.onchange = () => { G.when = x.value; G.schedule = $("#gs")?.value; render(); });
+    if ($("#gsched")) $("#gsched").hidden = G.when === "ask";
+    $("#gnext").onclick = () => { G.schedule = $("#gs")?.value.trim() || ""; if (G.when !== "ask" && !G.schedule) { $("#ge").textContent = "Say when it should run."; return; } G.step = 4; render(); }; nav(); return;
+  }
+  if (G.step === 4) {
+    m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">Where should results land?</h2>
+      <div class="lanepick">${lanes.map(l => `<label class="radio"><input type="radio" name="gl" value="${esc(l.name)}" ${G.lane === l.name ? "checked" : ""}><span class="swatch" style="background:${esc(l.color)}"></span> ${esc(l.name)} <span class="sub" style="margin:0">&middot; ${esc(l.purpose)}</span></label>`).join("") || `<p class="sub">You have no lanes yet. Add one in Settings first.</p>`}</div>
+      <p class="err" id="ge"></p><div class="row">${back}<button class="btn primary" id="gnext">Write the prompt</button></div></div>`;
+    $("#gnext").onclick = async () => { const c = m.querySelector("[name=gl]:checked"); if (!c) { $("#ge").textContent = "Pick a lane."; return; } G.lane = c.value;
+      const p = await call("genie_prompt", G.name, G.recipe, G.answers, G.when, G.schedule, G.lane); if (!p.ok) { $("#ge").textContent = p.error; return; } G.prompt = p.prompt; G.step = 5; render(); }; nav(); return;
+  }
+  if (G.step === 5) {
+    m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">Hand it to your agent</h2>
+      <p class="sub" style="margin-bottom:10px">Copy this, open your agent's chat, paste it there and send. Your agent builds it, runs one test that posts in <b>${esc(G.lane)}</b>, and replies with an Automation card.</p>
+      ${handover(G.prompt)}
+      <label for="gcard">Paste the Automation card your agent replies with</label><textarea id="gcard" style="min-height:90px" placeholder="LANEWIRE AUTOMATION CARD v1"></textarea>
+      <p class="err" id="ge"></p><div class="row">${back}<button class="btn primary" id="gsave">Save automation</button></div></div>`;
+    wireHandover(G.prompt);
+    $("#gsave").onclick = async () => { const s = await call("genie_card", $("#gcard").value); if (!s.ok) { $("#ge").textContent = s.error; return; } G = { step: 0 }; render(); }; nav(); return;
+  }
 }
 
 // ---------- wizard
@@ -268,11 +354,26 @@ async function settings(m) {
 }
 
 document.querySelectorAll(".nav").forEach(b => b.onclick = () => go({ name: b.dataset.view }));
+async function about() {
+  const a = await call("about"), d = $("#aboutbox");
+  d.innerHTML = `<div class="about"><h2 id="abt" style="margin-top:0">Lanewire ${esc(a.version)}</h2>
+    <p class="sub" style="margin:0 0 14px">Two-way lanes for your Base44 Superagent. A VCC release. Apache-2.0.</p>
+    <button class="badge" id="iim" aria-label="Indica Independent Media on GitHub (opens your browser)"><img id="iimg" src="${esc(a.badge)}" width="400" height="200" alt="Indica Independent Media, created with Creative Clarity"></button>
+    <p class="sub" style="margin:12px 0 0;font-size:12px">The badge loads from badge.osintnet.uk while this panel is open. Not made by, endorsed by or affiliated with Base44 or Wix.</p>
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="abclose">Close</button></div></div>`;
+  $("#iimg").onerror = () => { $("#iimg").onerror = null; $("#iimg").src = "iim-badge.svg"; };
+  $("#iim").onclick = () => call("open_url", a.github);
+  $("#abclose").onclick = () => d.close();
+  d.showModal();
+}
 async function boot() {
   api = window.pywebview.api;
+  $("#about").onclick = about;
+  document.querySelector(".brand").onclick = () => go({ name: "home" });
   const h = decodeURIComponent(location.hash.slice(1));  // optional start view, e.g. #lane=Approvals (used for screenshots)
-  if (h.startsWith("lane=")) view = { name: "lane", lane: h.slice(5) }; else if (h.startsWith("wizard=")) view = { name: "wizard", step: +h.slice(7) }; else if (h) view = { name: h };
-  await refresh(); render();
+  if (h.startsWith("lane=")) view = { name: "lane", lane: h.slice(5) }; else if (h.startsWith("wizard=")) view = { name: "wizard", step: +h.slice(7) };
+  else if (h.startsWith("genie=")) { view = { name: "genie" }; G = { step: +h.slice(6), answers: {}, recipe: "app_data" }; } else if (h && h !== "about") view = { name: h };
+  await refresh(); render(); if (h === "about") about();
   setInterval(async () => { const r = await call("tick", document.visibilityState === "visible" && document.hasFocus()); if (r && !r.skipped) { await refresh(); if (view.name === "lane" && r.received) render(); } }, 15000);
 }
 window.addEventListener("pywebviewready", boot);

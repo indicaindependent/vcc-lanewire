@@ -1,7 +1,7 @@
 # Lanewire
 **Two-way lanes for your Base44 Superagent.** VCC-002, from VCC on discord.
 
-> Status: v0.1.0 in testing. Not released yet.
+> Status: v0.2.0 in testing. Not released yet.
 
 Lanewire gives you a few labelled lanes between your computer and your Superagent. Your agent posts updates and
 questions into a lane, and you answer in it, from a small window on your desktop. You name the lanes yourself:
@@ -43,7 +43,7 @@ The app's own traffic does not use your Superagent's message credits. Your agent
 it wakes to read or answer, the same as a chat message.
 
 ## Install
-- **Windows 10/11:** `Lanewire-Setup-0.1.0.exe` (per-user, no admin). Check its SHA-256 against the release notes.
+- **Windows 10/11:** `Lanewire-Setup-0.2.0.exe` (per-user, no admin). Check its SHA-256 against the release notes.
   The command line is `lanewire-cli.exe` in the same folder.
 - **Linux:** `pipx install "lanewire[gui]"`, then `lanewire`. Without a desktop: `lanewire hello-agent`, `connect`,
   `sync`, `inbox`, `send`, `doctor`.
@@ -56,3 +56,21 @@ it wakes to read or answer, the same as a chat message.
 
 Lanewire is not made by, endorsed by or affiliated with Base44 or Wix. "Base44" and "Superagent" are Base44's
 names, used here only to say what Lanewire works with. Licence: Apache-2.0. Third-party parts: see NOTICE.
+
+## Automation Genie (new in 0.2)
+
+A guided walk-through for your first automation, one plain question per screen: pick a starter
+(get data from an app, a morning summary, tell me when something changes, or your own idea), say when
+it should run and which lane the results go to. The Genie writes one prompt; your agent builds it,
+runs one test that posts in that lane, and replies with an Automation card you paste back.
+Each saved automation gets Run now, Explain it, Fix it (includes the last problem your agent posted),
+Pause/Resume and Remove prompts. Lanewire never runs automations itself and never handles logins:
+anything your agent needs to connect, you connect in your agent's own settings.
+Free plans: automations run when you ask (a one-line Run now prompt). Plans with workflows can
+use schedules and triggers. Every run that wakes your agent uses 1 message credit.
+
+## About
+
+The small "i" next to the status line opens About. It shows the Indica Independent Media badge, which
+loads from badge.osintnet.uk only while that panel is open (a saved copy is used if you're offline).
+That is the only time Lanewire contacts anything other than your own Base44 app.

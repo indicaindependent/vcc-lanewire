@@ -20,6 +20,7 @@ jobs:
           python tests/test_sync_offline.py
           python tests/test_prompts.py
           python tests/test_card.py
+          python tests/test_genie.py
       - name: Build app
         working-directory: packaging/windows
         run: |
@@ -42,9 +43,9 @@ jobs:
         run: |
           choco install nsis -y --no-progress
           & "C:\Program Files (x86)\NSIS\makensis.exe" Lanewire-Setup.nsi
-          Get-FileHash Lanewire-Setup-0.1.0.exe -Algorithm SHA256 | Format-List
+          Get-FileHash Lanewire-Setup-0.2.0.exe -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         with:
-          name: Lanewire-Setup-0.1.0
-          path: packaging/windows/Lanewire-Setup-0.1.0.exe
+          name: Lanewire-Setup-0.2.0
+          path: packaging/windows/Lanewire-Setup-0.2.0.exe
           retention-days: 14

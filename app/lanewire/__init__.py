@@ -1,3 +1,4 @@
-"""VCC-002 desktop client (working name Lanewire). Protocol lw1."""
-APP_NAME = "Lanewire"  # working name: the public name is not chosen yet
+"""Lanewire (VCC-002): two-way lanes for your Base44 Superagent. Protocol lw1."""
+APP_NAME = "Lanewire"
+__version__ = "0.2.0"
 PROTOCOL = 1
