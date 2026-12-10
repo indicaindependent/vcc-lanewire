@@ -106,10 +106,25 @@ connect in your agent's own settings.
 
 ## Install
 
-| | |
-|---|---|
-| **Windows 10/11** | `Lanewire-Setup-0.3.1.exe`, per-user, no admin. Check it with `certutil -hashfile Lanewire-Setup-0.3.1.exe SHA256` against `SHA256SUMS.txt`. The installer is not code-signed yet, so SmartScreen may warn. Command line: `lanewire-cli.exe` in the same folder. |
-| **Linux** | From source: `pip install ".[gui]"` in this folder, then `lanewire`. Without a desktop: `lanewire hello-agent`, `connect`, `sync`, `inbox`, `send`, `doctor`. |
+**Windows 10/11.** Run `Lanewire-Setup-0.3.1.exe`. It installs for your user only and needs no admin rights.
+Check the download first:
+
+```
+certutil -hashfile Lanewire-Setup-0.3.1.exe SHA256
+```
+
+The result must match `SHA256SUMS.txt` in the release package. The installer is not code-signed yet, so
+SmartScreen may warn. The command line, `lanewire-cli.exe`, sits in the same folder.
+
+**Linux.** From source, in this folder:
+
+```
+pip install ".[gui]"
+lanewire
+```
+
+Without a desktop, the same steps work from the terminal: `lanewire hello-agent`, `connect`, `sync`, `inbox`,
+`send`, `doctor`.
 
 Then open the app and follow the five-step setup.
 
