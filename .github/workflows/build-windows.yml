@@ -23,6 +23,7 @@ jobs:
           python tests/test_card.py
           python tests/test_genie.py
           python tests/test_commands_flow.py
+          python tests/test_clock.py
       - name: Build app
         working-directory: packaging/windows
         run: |

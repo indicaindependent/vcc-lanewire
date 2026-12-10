@@ -1,0 +1,64 @@
+{
+  "name": "Lanewire clock",
+  "description": "Every 15 minutes, runs code that finds due Lanewire automations and unanswered lane messages, and wakes the agent only if there are any.",
+  "trigger": {
+    "config": {
+      "trigger_type": "scheduled",
+      "cron_expression": "*/15 * * * *",
+      "timezone": "UTC"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "lanewire_clock",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "tick": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "lanewireCheck",
+            "args": {}
+          },
+          "then": "anything_due",
+          "x-base44": {
+            "title": "Find due work",
+            "description": "Code only; does not wake your agent"
+          }
+        }
+      },
+      {
+        "anything_due": {
+          "switch": [
+            {
+              "when": "${ (.tick.wake // false) == true }",
+              "then": "do_due_work",
+              "x-base44": {
+                "title": "Something is due"
+              }
+            },
+            {
+              "when": "${ true }",
+              "then": "end"
+            }
+          ]
+        }
+      },
+      {
+        "do_due_work": {
+          "call": "invoke_superagent_step",
+          "with": {
+            "message": "Lanewire clock. Read your Lanewire skill (.agents/skills/lanewire/SKILL.md) first and follow its section 10.\nEverything you need is below; do not read the Lw tables to confirm it.\n\n${ .tick.brief }\n\nReply here in one short line."
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Do the due work"
+          }
+        }
+      }
+    ]
+  }
+}

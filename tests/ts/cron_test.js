@@ -1,0 +1,16 @@
+const T = (s) => Date.parse(s);
+const ok = (c, m) => { if (!c) { console.log('FAIL ' + m); process.exit(1); } };
+ok(matches('0 8 * * *', T('2026-12-10T13:00:00Z'), 'America/New_York'), 'daily 8 NY (EST)');
+ok(!matches('0 8 * * *', T('2026-12-10T08:00:00Z'), 'America/New_York'), 'not UTC 8');
+ok(matches('0 8 * * 1-5', T('2026-12-10T13:00:00Z'), 'America/New_York'), 'weekday Thu');
+ok(!matches('0 8 * * 1-5', T('2026-12-12T13:00:00Z'), 'America/New_York'), 'not Sat');
+ok(matches('30 9 * * 0', T('2026-12-13T14:30:00Z'), 'America/New_York'), 'Sunday 0');
+ok(matches('30 9 * * 7', T('2026-12-13T14:30:00Z'), 'America/New_York'), 'Sunday 7');
+ok(matches('0 */4 * * *', T('2026-12-10T16:00:00Z'), 'UTC') && !matches('0 */4 * * *', T('2026-12-10T15:00:00Z'), 'UTC'), 'every 4h');
+ok(matches('0 8 * * *', T('2026-07-01T12:00:00Z'), 'America/New_York'), 'summer time (EDT)');
+ok(matches('5 0 * * *', T('2026-12-10T05:05:00Z'), 'America/New_York'), 'midnight hour is 0');
+ok(dueSince('0 8 * * *', 'America/New_York', T('2026-12-10T12:52:00Z'), T('2026-12-10T13:07:00Z')), 'tick window catches 8:00');
+ok(!dueSince('0 8 * * *', 'America/New_York', T('2026-12-10T13:00:00Z'), T('2026-12-10T13:15:00Z')), 'no double fire');
+ok(dueSince('0 8 * * *', 'America/New_York', T('2026-12-07T00:00:00Z'), T('2026-12-10T12:00:00Z')), 'fires once after an outage');
+ok(validCron('0 */4 * * *') && validCron('15 8 * * 1-5') && !validCron('0 8 * *') && !validCron('@daily') && !validCron('0 8 * * MON'), 'validCron');
+console.log('PASS clock cron (13 cases)');

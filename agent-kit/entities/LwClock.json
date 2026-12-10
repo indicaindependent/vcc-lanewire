@@ -1,0 +1,22 @@
+{
+  "name": "LwClock",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "ts": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "key",
+    "ts"
+  ],
+  "rls": {
+    "create": false,
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

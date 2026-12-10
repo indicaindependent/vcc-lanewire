@@ -3,7 +3,7 @@
 Unicode true
 !define APPNAME "Lanewire"
 !ifndef VERSION
-  !define VERSION "0.3.0"
+  !define VERSION "0.3.1"
 !endif
 Name "${APPNAME} ${VERSION}"
 OutFile "Lanewire-Setup-${VERSION}.exe"

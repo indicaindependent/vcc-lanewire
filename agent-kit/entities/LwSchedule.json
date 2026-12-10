@@ -1,0 +1,37 @@
+{
+  "name": "LwSchedule",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "lane": {
+      "type": "string"
+    },
+    "cron": {
+      "type": "string"
+    },
+    "timezone": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "active",
+        "paused",
+        "removed"
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "cron",
+    "state"
+  ],
+  "rls": {
+    "create": false,
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

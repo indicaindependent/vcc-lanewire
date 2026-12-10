@@ -1,4 +1,4 @@
-# Lanewire agent kit, v0.3.0 (protocol lw1)
+# Lanewire agent kit, v0.3.1 (protocol lw1)
 You are a Base44 Superagent. Your owner installed Lanewire on their computer. It gives them labelled two-way
 "lanes" with you: you post into a lane, they answer in it. This file tells you how to install the relay that
 carries those messages, and how to use the lanes afterwards. After setup your owner never pastes prompts again:
@@ -14,13 +14,13 @@ Download every file below from the same folder as this SKILL.md and check its SH
 stop and tell your owner: the kit may have been changed.
 FILE_HASHES
 
-## 2. Create the eight tables
+## 2. Create the ten tables
 Create each table from `entities/<Name>.json`, using the file exactly: the `rls` block is part of the
 security. A missing rule means "anyone", so never drop one. If a table already exists with the same schema,
 leave it. If it exists from an earlier Lanewire kit and the only difference is fields this kit adds, update it to
 this kit's schema (existing records stay) and say so in one line. For any other difference, stop and tell your owner.
-Tables: LwLane, LwOutbox, LwInbox, LwPairing, LwRevocation, LwDevice, LwRelayState, LwNonce.
-After creating them, read LwDevice, LwRelayState and LwNonce with your own read tool. Each must return no
+Tables: LwLane, LwOutbox, LwInbox, LwPairing, LwRevocation, LwDevice, LwRelayState, LwNonce, LwSchedule, LwClock.
+After creating them, read LwDevice, LwRelayState, LwNonce and LwClock with your own read tool. Each must return no
 records. If you can read records in any of them, stop: the lock is not working.
 
 ## 3. Deploy the relay
@@ -38,6 +38,9 @@ Also create the app's own lane: name `Lanewire`, purpose `Setup and automation c
 color `#E5E7EB`, wake `wake_now`. Never change or delete it, and never post anything there except section 9 results.
 Update a lane that already exists by name; do not create a duplicate. Create one LwPairing record with
 `device_fp`, `device_jwk` (the JSON text exactly as given) and `label`, unless one with that device_fp exists.
+Create one LwSchedule record for the lane check: name `__lane_check__`, lane `-`, `cron` and `timezone` from the
+prompt's "Lane check" line, state `active`. LwSchedule is append-only: never update or delete its records; a
+newer record with the same name replaces the older one.
 
 ## 5. Reply with the Connection card
 Reply with this block and nothing inside it changed, so the app can read it:
@@ -46,7 +49,7 @@ LANEWIRE CONNECTION CARD v1
 relay: <relay address>
 relay_fp: <relay_fp from step 3>
 device_fp: <device_fp from the prompt>
-workflows: instant <on|off>, scheduled <on|off>
+workflows: instant <on|off>, clock <on|off>
 ```
 The owner pastes it into the app, which then tests your relay in 12 ways. Its first message, in the first
 lane that is not read only, is the text `self-test: please ignore`. Mark that message handled and do nothing else.
@@ -65,15 +68,20 @@ lane that is not read only, is the text `self-test: please ignore`. Mark that me
 - Messages in the lane `Lanewire` are commands from the app: follow section 9, never this section.
 
 ## 7. Workflows (always, in the same reply as sections 1 to 5)
-These let you answer without your owner pasting anything. Each run uses your owner's message credits.
-1. Deploy `check.ts` as a backend function named `lanewireCheck`, byte for byte. It only counts waiting messages,
-   and only for an admin.
+These let you answer and run automations without your owner pasting anything. Agent steps use your owner's
+message credits. Background runs cannot create or change workflows, so these two are the only ones Lanewire
+ever needs: schedules live as data in LwSchedule and the clock runs them.
+1. Deploy `check.ts` as a backend function named `lanewireCheck`, byte for byte. It is code only: it finds due
+   schedules and unanswered messages, for an admin only, and writes only its own LwClock bookkeeping.
 2. Create the workflow in `lanewire-instant.json` with your workflow tool, using its name, description, trigger and
    definition exactly as written. If one with that name exists, update it to match. If your plan or tool refuses a
-   triggered workflow, say so in one line, skip it and report `instant off`.
-3. Create the workflow in `lanewire-scheduled.json` the same way, replacing CRON_FROM_PROMPT and
-   TIMEZONE_FROM_PROMPT with the cron expression and timezone in the prompt. If refused, report `scheduled off`.
-4. Never edit a trigger condition: it is what stops a reply from waking you again, and the self-test from
+   triggered workflow, say so in one line, skip it and report `instant off`. The clock then answers those
+   messages within about 25 minutes instead.
+3. Create the workflow in `lanewire-clock.json` the same way. If refused, report `clock off`.
+4. If a workflow named `Lanewire scheduled check` exists (older kits), deactivate it; the clock replaces it.
+   If older kits left workflows named `Lanewire automation: <name>`, deactivate them too and, for each, add one
+   LwSchedule record for that automation from its schedule (state `active`), so the clock runs it instead.
+5. Never edit a trigger condition: it is what stops a reply from waking you again, and the self-test from
    waking you at all.
 
 ## 8. Revoking a computer
@@ -103,31 +111,47 @@ status: OK or PROBLEM
 note: <one short plain line; for PROBLEM, what failed and what your owner should do>
 ```
 Commands:
-- `automation.create` (name, kind, what, source, when, schedule, lane). Check you can reach `source` with your
-  own tools; if a connection or permission is missing, answer PROBLEM naming exactly what to connect in your
-  settings, and build nothing. `when`: `schedule` -> a scheduled workflow, `event` -> a triggered workflow, `ask`
-  -> no workflow. Name any workflow `Lanewire automation: <name>`. For every kind, also write the automation's full
-  instructions (what, source, lane, when, and the rules in this section) to the file
+- `automation.create` (name, kind, what, source, when, schedule, cron, timezone, lane). Check you can reach
+  `source` with your own tools; if a connection or permission is missing, answer PROBLEM naming exactly what to
+  connect in your settings, and build nothing. Never create a workflow for it. Write the automation's full
+  instructions (what, source, lane, when, schedule, cron, timezone, and the rules in this section) to the file
   `.agents/skills/lanewire/automations/<name>.md`, replacing spaces with `-`. That file is how later runs find it.
+  If `when` is `schedule` or `event`, also create one LwSchedule record: `name`, `lane`, `cron` and `timezone`
+  exactly as given, state `active`. The app computed the cron; do not change it. For `event`, each clock run
+  checks `source` and posts only if it finds a change worth telling (keep what it last saw in the file).
   Each run posts one short `update` in `lane`; a failed run posts one `heads_up` there saying what failed. Run it
-  once now as a test. Extra lines: `name`, `runs` (schedule, trigger, or `when I press Run now`), `lane`.
+  once now as a test. Extra lines: `name`, `runs` (the `schedule` words, or `when I press Run now`), `lane`.
 - `automation.run` (name): read its file in `.agents/skills/lanewire/automations/` and do exactly what it says,
   once, now. Its output goes to its lane as usual. If there is no such file, answer PROBLEM `not found`.
 - `automation.explain` (name): note = what it does, when it runs and roughly what it costs in credits, in at most
   three short sentences. Change nothing.
-- `automation.fix` (name, problem): find why it fails from its run history and its file, fix it without new
-  permissions, update its file, run it once. Extra lines as for create.
-- `automation.pause` / `automation.resume` (name): deactivate or reactivate its workflow, and add or remove the
-  line `PAUSED` at the top of its file. Delete nothing. Never run a paused automation.
-- `automation.remove` (name): archive its workflow and delete its file. Keep its lane and messages.
+- `automation.fix` (name, problem): find why it fails from its lane's heads_up messages and its file, fix it
+  without new permissions or workflows, update its file, run it once. If it should be scheduled but you made no
+  LwSchedule record for it, add one from its file. Extra lines as for create.
+- `automation.pause` / `automation.resume` (name): add or remove the line `PAUSED` at the top of its file and, if
+  it has a schedule, add one LwSchedule record with state `paused` or `active` (same lane, cron, timezone). Delete
+  nothing. Never run a paused automation.
+- `automation.remove` (name): delete its file and, if it had a schedule, add one LwSchedule record with state
+  `removed`. Keep its lane and messages.
 - `lane.set` (name, purpose, color, mode): create or update that LwLane by name, mode words as in section 4.
 - `lane.remove` (name): delete that LwLane record. Keep its messages. Never for the lane `Lanewire`.
 - `lane.teach` (name, post, when): remember as a standing instruction what to post in that lane and when, then
   post one short `update` there saying what you will send, so your owner can check you understood.
-- `agent.capabilities`: change nothing. Extra lines: `workflows: yes|no` (can you create workflows on this plan),
-  `connected: <services connected to you, comma-separated, or none>`, `base44_apps: yes|no`.
-- `agent.health`: call lanewireRelay with `{"act":"hello"}` and check both Lanewire workflows are active.
-  note = the first problem, or `all checks passed`. (Table locks are checked at setup, in chat.)
+- `check.set` (cron, timezone): when "Check every few hours" lanes are read. Add one LwSchedule record: name
+  `__lane_check__`, lane `-`, cron and timezone exactly as given, state `active`.
+- `agent.capabilities`: change nothing. Extra lines: `schedules: yes|no|unknown` (is the `Lanewire clock`
+  workflow active; `unknown` if this run cannot see workflows), `connected: <services connected to you,
+  comma-separated, or none>`, `base44_apps: yes|no`.
+- `agent.health`: call lanewireRelay with `{"act":"hello"}` and, if this run can see workflows, check that
+  `Lanewire instant reply` and `Lanewire clock` are active. note = the first problem, or `all checks passed`.
 
 Always: before spending money or sending anything to another person, post a `needs_you` question with choices in
 the automation's lane and wait. Never put passwords, keys, card numbers or health records in any lane.
+
+## 10. When the Lanewire clock wakes you
+The wake-up text lists due automations and waiting messages; it already carries everything you need, so do not
+read the Lw tables to confirm it. For each due automation, read its file and run it once, exactly as written
+(skip it if the file starts with `PAUSED`; if the file is missing, post one `heads_up` in its lane saying so).
+For each waiting message, answer in its own lane as section 6 says (section 9 if the lane is `Lanewire`), with
+`handles` set to its id, then set its `handled` to true if you can. The clock offers a message at most three
+times, an hour apart, so an answer you cannot give is never retried forever.

@@ -1,7 +1,7 @@
 # Lanewire
 **Two-way lanes for your Base44 Superagent.** VCC-002, from VCC on discord.
 
-> Status: v0.3.0 in testing. Not released yet.
+> Status: v0.3.1 in testing. Not released yet.
 
 Lanewire gives you a few labelled lanes between your computer and your Superagent. Your agent posts updates and
 questions into a lane, and you answer in it, from a small window on your desktop. You name the lanes yourself:
@@ -9,11 +9,11 @@ questions into a lane, and you answer in it, from a small window on your desktop
 
 Setup is the only copy-paste. The app writes a prompt; you paste it into your Superagent's chat; it replies with a
 short Connection card; you paste that back. After that, lane changes, the Automation Genie and your agent's answers
-all travel through your lanes. You paste again only if setup itself changes (an upgrade, a new schedule, revoking a
+all travel through your lanes. You paste again only if setup itself changes (an upgrade, re-pairing, revoking a
 computer). **No secret ever goes through a chat or a browser.** Only public keys cross.
 
 ## How it works
-- Your agent installs a small relay in its own app, plus eight locked tables. Its own tools cannot read the keys.
+- Your agent installs a small relay in its own app, plus ten locked tables. Its own tools cannot read the keys.
 - Your computer makes its own key and keeps it in the system keyring (Windows Credential Manager).
 - Every message is signed. The relay refuses anything unsigned, forged, tampered with, replayed or stale.
 - After pairing, the app tests your agent's relay 12 ways before it saves anything.
@@ -34,17 +34,22 @@ Lanewire talks only to a backend function in your own app, at the address Base44
 for your Base44 login or tokens, and keeps well inside your plan's request limits.
 
 ## Plans and credits
-Setup installs two workflows in your agent, so it answers on its own. Each lane is *Instant reply* (your agent
-wakes the moment you write and answers in a minute or two), *Check every few hours* (cheaper: your agent reads the
-lane on a schedule, waking only if something is waiting) or *Updates only* (your agent posts, you read).
-Free plans run workflows too, within their daily and monthly credits. If your agent's plan refuses the
-instant-reply workflow, the Connection card says so and Instant reply lanes are answered at the scheduled check.
+Setup installs two workflows in your agent, so it answers on its own: *instant reply*, and the *Lanewire clock*.
+The clock runs every 15 minutes as plain code and wakes your agent only when something is due: a scheduled
+automation, a "Check every few hours" lane with messages waiting, or an Instant reply message nobody answered.
+Your agent can't create workflows from a background run, so the Genie's schedules are stored as data and the clock
+runs them, within 15 minutes of the time you pick.
+Each lane is *Instant reply* (your agent wakes the moment you write and answers in a minute or two), *Check every
+few hours* (cheaper: your agent reads the lane on a schedule, waking only if something is waiting) or *Updates
+only* (your agent posts, you read). Free plans run workflows too, within their daily and monthly credits. If your
+agent's plan refuses the instant-reply workflow, the Connection card says so and the clock answers those lanes
+within about 25 minutes.
 
 The app's own traffic does not use your Superagent's message credits. Your agent uses message credits each time it
 wakes to read or answer, the same as a chat message.
 
 ## Install
-- **Windows 10/11:** `Lanewire-Setup-0.3.0.exe` (per-user, no admin). Check its SHA-256 against the release notes.
+- **Windows 10/11:** `Lanewire-Setup-0.3.1.exe` (per-user, no admin). Check its SHA-256 against the release notes.
   The command line is `lanewire-cli.exe` in the same folder.
 - **Linux:** `pipx install "lanewire[gui]"`, then `lanewire`. Without a desktop: `lanewire hello-agent`, `connect`,
   `sync`, `inbox`, `send`, `doctor`.

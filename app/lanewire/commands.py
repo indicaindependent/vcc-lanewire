@@ -21,14 +21,15 @@ SYSTEM_LANE = "Lanewire"
 SYSTEM_PURPOSE = "Setup and automation commands from the Lanewire app"
 SYSTEM_COLOR = "#E5E7EB"
 DOS = {
-    "automation.create": ("name", "kind", "what", "source", "when", "schedule", "lane"),
+    "automation.create": ("name", "kind", "what", "source", "when", "schedule", "cron", "timezone", "lane"),
     "automation.run": ("name",), "automation.explain": ("name",), "automation.pause": ("name",),
     "automation.resume": ("name",), "automation.remove": ("name",), "automation.fix": ("name", "problem"),
     "lane.set": ("name", "purpose", "color", "mode"), "lane.remove": ("name",),
     "lane.teach": ("name", "post", "when"), "agent.capabilities": (), "agent.health": (),
+    "check.set": ("cron", "timezone"),
 }
 MODE_WORDS = {"wake_now": "Instant reply", "batched": "Check every few hours", "read_only": "Updates only"}
-RESULT_KEYS = ("id", "do", "status", "name", "runs", "lane", "workflows", "connected", "base44_apps", "note")
+RESULT_KEYS = ("id", "do", "status", "name", "runs", "lane", "schedules", "workflows", "connected", "base44_apps", "note")
 
 def _one_line(s, n=300):
     s = re.sub(r"\s+", " ", str(s if s is not None else "")).strip()

@@ -10,7 +10,8 @@ def test_flow():
              {"name": "My app", "purpose": "Builds", "color": "#60A5FA", "wake": "batched"}]
     api.st.set("lanes", json.dumps(lanes))
     assert not api.lanes_save([dict(lanes[0], name="Lanewire")])["ok"]           # reserved name
-    r = api.genie_create("Diagnostics", "custom", {"what": "systems check", "source": "my agent"}, "schedule", "every day at 10 AM", "Daily brief")
+    r = api.genie_create("Diagnostics", "custom", {"what": "systems check", "source": "my agent"}, "schedule", {"kind": "daily", "time": "10:00"}, "Daily brief")
+    assert not api.genie_create("Bad", "custom", {"what": "x"}, "schedule", {"kind": "daily", "time": "99:99"}, "Daily brief")["ok"]
     assert r["ok"]; cid = r["id"]
     q = api.st.pending(); assert len(q) == 1 and q[0][1] == SYSTEM_LANE and f"id: {cid}" in q[0][2]
     def agent_posts(mid, text):
@@ -35,6 +36,11 @@ def test_flow():
     seq = api.st.pending()[-1][0]; api.st.mark_failed(seq, "unknown lane")
     m = re.search(r"^id: (c-[0-9a-f]{8})$", [p for p in api.st.db.execute("select text from queue where seq=?", (seq,)).fetchall()][0][0], re.M)
     c = next(x for x in api.genie_info()["commands"] if x["id"] == m.group(1)); assert c["status"] == "PROBLEM" and "Update my agent's setup" in c["note"], c
+    # the lane check timing is a command, not a paste
+    api.st.set("tz", "America/New_York"); api.st.set("hours", "4")
+    r = api.schedule_save(6, "America/New_York"); assert r["ok"] and r["sent"] == 1 and "prompt" not in r, r
+    assert any("do: check.set" in p[2] and "cron: 0 */6 * * *" in p[2] and "timezone: America/New_York" in p[2] for p in api.st.pending())
+    assert api.schedule_save(6, "America/New_York")["sent"] == 0                     # unchanged: nothing sent
     # the only prompts left are setup ones
     assert api.prompt("check_now") == "" and api.prompt("teach") == ""
 if __name__ == "__main__": test_flow(); print("PASS commands flow")

@@ -17,6 +17,8 @@ STARTERS = [
 ]
 COLORS = ["#4ADE80", "#F5A524", "#60A5FA", "#C084FC", "#FB7185", "#2DD4BF", "#E5E7EB"]
 
+KIT_LEVEL = "0.3.1"  # the kit whose Connection card says "clock"; older agents are asked for one setup-update paste
+
 def _kit(st=None):
     """Where the agent downloads the setup kit. Settings > Advanced can point at a test copy (address + SHA-256)."""
     k = json.loads((Path(__file__).resolve().parents[1] / "kit.json").read_text())
@@ -89,9 +91,9 @@ class Api:
                 "last_sync": int(last) if last else None, "busy_until": int(self.st.get("busy_until", "0") or 0),
                 "theme": self.st.get("theme", "dark"), "key_storage": self.st.get("key_storage", "keyring"),
                 "notify": self.st.get("notify", "off"), "instant": self.st.get("instant", "unknown"),
-                "needs_upgrade": bool(c) and self.st.get("kit_level", "") != "0.3",
+                "needs_upgrade": bool(c) and self.st.get("kit_level", "") != KIT_LEVEL,
                 "hours": int(self.st.get("hours", 4)), "tz": self.st.get("tz", "") or _local_tz(),
-                "kit_custom": bool(self.st.get("kit_url")), "setup_dirty": self.st.get("setup_dirty", "0") == "1",
+                "kit_custom": bool(self.st.get("kit_url")),
                 "agent_log": self._log_count()}
     def messages(self, lane):
         rows = self.st.db.execute("select id,dir,kind,text,question_id,choices,created,read from msg where lane=? order by created", (lane,)).fetchall()
@@ -158,11 +160,13 @@ class Api:
         r = self.sync_now() if sent else {"ok": True}
         return {"ok": True, "sent": sent, "sync": r}
     def schedule_save(self, hours, tz):
-        """Setup modification: the scheduled check's timing lives in the agent's workflow, so this one needs a paste."""
+        """The lane check's timing is data in the agent's LwSchedule table (kit 0.3.1), so a change is a command, not a paste."""
         r = self._set_schedule(hours, tz)
         if not r["ok"]: return r
-        if r["changed"] and self._connected(): self.st.set("setup_dirty", "1")
-        return {"ok": True, "prompt": self.prompt("change_setup") if r["changed"] else ""}
+        if not (r["changed"] and self._connected()): return {"ok": True, "sent": 0}
+        from ..schedule import lane_cron
+        self._command("check.set", {"cron": lane_cron(int(self.st.get("hours", 4))), "timezone": self.st.get("tz")}, "lane check")
+        return {"ok": True, "sent": 1, "sync": self.sync_now()}
     def open_agent(self):
         """Opens the owner's Superagent chat in their browser. The address comes from the relay on the card."""
         import re, webbrowser
@@ -216,7 +220,8 @@ class Api:
                 for x in autos:
                     if x["name"] == mine["subject"]: x["status"], x["note"] = r["status"], r.get("note", "")[:200]
             elif do == "agent.capabilities":
-                self.st.set("caps", json.dumps({"workflows": r.get("workflows", "").lower().startswith("y"),
+                sv = (r.get("schedules") or r.get("workflows") or "unknown").lower()
+                self.st.set("caps", json.dumps({"schedules": "yes" if sv.startswith("y") else "no" if sv.startswith("n") else "unknown",
                     "connected": [s.strip() for s in r.get("connected", "").split(",") if s.strip() and s.strip().lower() not in ("none", "-")][:30],
                     "base44_apps": r.get("base44_apps", "").lower().startswith("y")}))
         import re as _re
@@ -246,12 +251,14 @@ class Api:
     def genie_caps(self):
         if not self._connected(): return {"ok": False, "error": "Connect to your agent first."}
         self._command("agent.capabilities", made=genie.capabilities()); return {"ok": True, "sync": self.sync_now()}
-    def genie_create(self, name, recipe, answers, when, schedule, lane):
+    def genie_create(self, name, recipe, answers, when, spec, lane):
         if not self._connected(): return {"ok": False, "error": "Connect to your agent first."}
         if not str(name).strip(): return {"ok": False, "error": "Give it a short name first."}
         lanes = [l["name"] for l in json.loads(self.st.get("lanes", "[]"))]
         if lane not in lanes: return {"ok": False, "error": "Pick one of your lanes."}
-        made = genie.create(name, recipe, answers or {}, when, schedule, lane)
+        tz = self.st.get("tz", "") or _local_tz() or "America/New_York"
+        try: made = genie.create(name, recipe, answers or {}, when, spec if isinstance(spec, dict) else {}, lane, tz)
+        except (ValueError, TypeError) as e: return {"ok": False, "error": str(e) or "Pick when it should run."}
         cid = self._command("automation.create", subject=str(name).strip()[:60], made=made)
         return {"ok": True, "id": cid, "sync": self.sync_now()}
     def genie_action(self, kind, name):
@@ -275,7 +282,6 @@ class Api:
     def agent_health(self):
         if not self._connected(): return {"ok": False, "error": "Connect to your agent first."}
         self._command("agent.health"); return {"ok": True, "sync": self.sync_now()}
-    def setup_done(self): self.st.set("setup_dirty", "0"); return {"ok": True}
     def connect(self, card_text):
         try: f = card.parse(card_text)
         except ValueError as e: return {"ok": False, "error": str(e)}
@@ -292,7 +298,8 @@ class Api:
         if ok:
             config.save(f["relay"], f["relay_fp"], h["relay_jwk"], int(self.st.get("monthly_cap", 3000)), int(self.st.get("interval", 300)))
             if f.get("instant") is not None:
-                self.st.set("instant", "on" if f["instant"] else "off"); self.st.set("kit_level", "0.3"); self.st.set("setup_dirty", "0")
+                self.st.set("instant", "on" if f["instant"] else "off")
+            self.st.set("kit_level", f.get("kit") or "0.2")
             self._client = None; self._connected()
         return {"ok": ok, "results": [{"name": n, "ok": o, "note": note} for n, o, note in res],
                 "error": "" if ok else "Some checks failed, so nothing was saved. Run the Health prompt in your agent and try again."}
@@ -340,7 +347,6 @@ class Api:
         jwk = proto.pub_jwk(self._key().public_key()); fp = proto.thumbprint(jwk); url, sha = _kit(self.st)
         hours, tz = int(self.st.get("hours", 4)), self.st.get("tz", "") or _local_tz() or "America/New_York"
         if kind == "connect": return prompts.connect(lanes, fp, json.dumps(jwk, separators=(",", ":")), label, url, sha, hours, tz)
-        if kind == "change_setup": return prompts.change_setup(hours, tz)
         if kind == "revoke": return prompts.revoke(fp, label)
         return ""
     def doctor(self):

@@ -2,7 +2,7 @@
 Lanewire never runs the automation and never touches logins. It sends a command through the system lane;
 the agent builds, tests and posts a result card back, which the app reads on its own. No copy-paste."""
 import re
-from . import commands
+from . import commands, schedule as sched
 
 RECIPES = {
     "app_data": {"title": "Get data from an app I use", "blurb": "Pull numbers, new records or a list from an app and post it in a lane.",
@@ -24,13 +24,18 @@ def _clean(s, n=300):
     s = re.sub(r"\s+", " ", str(s or "")).strip()
     return s[:n] or "<not given>"
 
-def create(name, recipe, answers, when, schedule, lane):
-    """Returns (command id, text). The kit tells the agent how to build each kind."""
+def create(name, recipe, answers, when, spec, lane, tz):
+    """Returns (command id, text). `spec` is the picked schedule; the app computes the cron (schedule.py).
+    Raises ValueError with a user-facing message if the schedule is incomplete."""
     r = RECIPES.get(recipe, RECIPES["custom"])
     when = when if when in WHEN else "ask"
+    cron, words, zone = "-", "when I press Run now", "-"
+    if when != "ask":
+        cron, words = sched.to_cron(spec if when == "schedule" else {"kind": "check", "every": (spec or {}).get("every")})
+        zone = tz
     return commands.make("automation.create", {
         "name": _clean(name, 60), "kind": r["title"], "what": _clean(answers.get("what")), "source": _clean(answers.get("source")),
-        "when": when, "schedule": _clean(schedule, 120) if when != "ask" else "-", "lane": lane})
+        "when": when, "schedule": words, "cron": cron, "timezone": zone, "lane": lane})
 
 ACTIONS = ("run", "explain", "fix", "pause", "resume", "remove")
 def action(kind, a, last_problem=""):
