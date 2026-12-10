@@ -5,14 +5,17 @@
   ศÛÛÛÛษผ ศÛÛÛÛÛÛปศÛÛÛÛÛÛป        VCC-002 / LANEWIRE 0.3.1
    ศอออผ   ศอออออผ ศอออออผ        Set it up once. Then just talk.
 ออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออ
-RELEASE ..... VCC-002 / Lanewire 0.3.1 / packaging r1 / TEST BUILD.
+RELEASE ..... VCC-002 / Lanewire 0.3.1 / packaging r2 / TEST BUILD.
               Not a public release: no independent review or VCC publication
               approval yet.
               Windows x64 installer (32-bit NSIS setup stub, 64-bit app).
               Licence Apache-2.0.
               Source: github.com/indicaindependent/vcc-lanewire (private),
               commit
-              dbca27c20090e442fd9ef8e82e2584ab1b72c2fa
+              66e6ab510582d72824b0f11d11cf06efdcbb755c
+              Repo history was rewritten 2026-12-10 to drop internal notes. The
+              installer was built from commit dbca27c2, whose file tree is
+              identical to the commit above. Same installer as r1.
               Predecessors: 0.1.0 b1 to b5, 0.2.0 r1 and r2, 0.3.0 r1: test
               builds, never released.
               Build: GitHub Actions image windows-2025-vs2026 20261129.326.1,
