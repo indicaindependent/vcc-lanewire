@@ -24,6 +24,7 @@ every 15 minutes to stay inside the monthly call budget; you can always press "C
 
 ## Install
 - **Windows 10/11:** `Lanewire-Setup-0.1.0.exe` (per-user, no admin). Check its SHA-256 against the release notes.
+  The command line is `lanewire-cli.exe` in the same folder.
 - **Linux:** `pipx install "lanewire[gui]"`, then `lanewire`. Without a desktop: `lanewire hello-agent`, `connect`,
   `sync`, `inbox`, `send`, `doctor`.
 
