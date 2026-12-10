@@ -22,7 +22,7 @@ jobs:
       - name: Build app
         working-directory: packaging/windows
         run: |
-          pip install pyinstaller pywebview cryptography keyring
+          pip install pyinstaller pywebview cryptography keyring tzdata
           pyinstaller --noconfirm lanewire.spec
       - name: Smoke test (command line prints a public key; window stays up)
         working-directory: packaging/windows
@@ -30,6 +30,8 @@ jobs:
           $env:LANEWIRE_HOME = "$env:RUNNER_TEMP\lwhome"
           .\dist\Lanewire\lanewire-cli.exe hello-agent --key-file "$env:RUNNER_TEMP\smoke.pem" | Tee-Object out.txt
           if (-not (Select-String -Path out.txt -Pattern "device_fp:")) { exit 1 }
+          .\dist\Lanewire\lanewire-cli.exe tzcheck | Tee-Object tz.txt
+          if (-not (Select-String -Path tz.txt -Pattern "tz ok")) { exit 1 }
           $p = Start-Process .\dist\Lanewire\Lanewire.exe -PassThru
           Start-Sleep 20
           if ($p.HasExited) { Write-Host "window exited with $($p.ExitCode)"; exit 1 }

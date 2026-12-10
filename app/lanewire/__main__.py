@@ -16,10 +16,13 @@ from .sync import Syncer, BudgetExhausted
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="lanewire", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", default="gui", choices=["gui", "hello-agent", "connect", "sync", "watch", "inbox", "send", "lanes", "doctor", "selftest"])
+    ap.add_argument("cmd", nargs="?", default="gui", choices=["gui", "hello-agent", "connect", "sync", "watch", "inbox", "send", "lanes", "doctor", "selftest", "tzcheck"])
     ap.add_argument("args", nargs="*"); ap.add_argument("--reply-to"); ap.add_argument("--card-file", type=Path)
     ap.add_argument("--key-file", type=Path, help="tests only: keep the device key in a file instead of the keyring")
     a = ap.parse_args(argv)
+    if a.cmd == "tzcheck":  # build smoke test: the zone database ships with the app
+        from zoneinfo import ZoneInfo; from datetime import datetime
+        print("tz ok", datetime.now(ZoneInfo("America/New_York")).isoformat()); return 0
     if a.cmd == "gui":
         from .gui import main as gui_main; gui_main(); return 0
     priv = KeyStore(file_path=a.key_file).load_or_create(); jwk = proto.pub_jwk(priv.public_key()); fp = proto.thumbprint(jwk)

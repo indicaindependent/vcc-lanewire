@@ -23,6 +23,22 @@ def _kit(st=None):
     sha = (st.get("kit_sha") if st else None) or os.environ.get("LANEWIRE_KIT_SHA") or k["skill_sha256"]
     return url, sha
 
+def tz_valid(tz: str) -> bool:
+    """True for a real IANA zone name. Windows has no built-in zone database, so the app ships `tzdata`;
+    if that is ever missing, fall back to the shape of a zone name rather than refusing every zone."""
+    import re
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    try:
+        ZoneInfo(tz); return True
+    except ZoneInfoNotFoundError:
+        try:
+            ZoneInfo("America/New_York")  # the database works, so this name really is unknown
+            return False
+        except ZoneInfoNotFoundError:
+            return bool(re.fullmatch(r"UTC|[A-Z][A-Za-z_]+(/[A-Za-z0-9_+\-]+){1,2}", tz))
+    except Exception:
+        return False
+
 def _local_tz():
     try:
         import tzlocal; return str(tzlocal.get_localzone())
@@ -116,9 +132,7 @@ class Api:
         except Exception: hours = 4
         if hours not in HOURS: return {"ok": False, "error": "Pick how often the scheduled check runs."}
         tz = (str(tz).strip() or _local_tz() or "America/New_York")[:64]
-        try:
-            from zoneinfo import ZoneInfo; ZoneInfo(tz)
-        except Exception:
+        if not tz_valid(tz):
             return {"ok": False, "error": f'"{tz}" is not a time zone name, for example America/New_York.'}
         self.st.set("plan", plan); self.st.set("hours", str(hours)); self.st.set("tz", tz)
         return {"ok": True}
