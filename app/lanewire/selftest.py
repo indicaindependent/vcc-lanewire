@@ -4,9 +4,12 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from . import proto
 from .client import Client, RelayError
 
-def run(c: Client, lane: str, pace: float = 2.0) -> list[tuple[str, bool, str]]:
+CASES = 12
+
+def run(c: Client, lane: str, pace: float = 2.0, progress=None) -> list[tuple[str, bool, str]]:
     out = []
     def case(name, fn):
+        if progress: progress(len(out) + 1, CASES, name)
         if out: time.sleep(pace)  # Free plans throttle bursts; pacing keeps the test from tripping it
         try: ok, note = fn()
         except Exception as e: ok, note = False, f"error: {e}"

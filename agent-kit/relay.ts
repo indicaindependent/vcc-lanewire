@@ -100,6 +100,21 @@ Deno.serve(async (req) => {
       else if (lanes[0].wake === 'read_only') err = 'lane is read only';
       else if (typeof a.text !== 'string' || !a.text.trim() || a.text.length > MAX_TEXT) err = 'bad text';
       else { const r = await sr.entities.LwInbox.create({ lane: a.lane, text: a.text, device_fp: dev.device_fp, device_label: dev.label ?? '', in_reply_to: typeof a.in_reply_to === 'string' ? a.in_reply_to.slice(0, 64) : '', sent_ts: pl.ts, handled: false, wake: lanes[0].wake ?? 'batched' }); result = { id: r.id }; }
+    } else if (pl.act === 'lane_set' || pl.act === 'lane_remove') {
+      // Lane changes are code, not agent work: no wake-up, no credits, and nothing for a background run to be refused.
+      const name = typeof a.name === 'string' ? a.name.trim() : '';
+      if (!name || name.length > MAX_LANE || name.toLowerCase() === 'lanewire') err = 'bad lane';
+      else if (pl.act === 'lane_remove') {
+        let n = 0; for (const l of rows(await sr.entities.LwLane.filter({ name }, 'name', 10, 0))) { await sr.entities.LwLane.delete(l.id); n++; }
+        result = { removed: n };
+      } else if (typeof a.purpose !== 'string' || a.purpose.length > 200) err = 'bad purpose';
+      else if (typeof a.color !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(a.color)) err = 'bad color';
+      else if (!['wake_now', 'batched', 'read_only'].includes(a.wake)) err = 'bad mode';
+      else {
+        const v = { purpose: a.purpose, color: a.color, wake: a.wake }, ex = rows(await sr.entities.LwLane.filter({ name }, 'name', 1, 0));
+        if (ex.length) await sr.entities.LwLane.update(ex[0].id, v); else await sr.entities.LwLane.create({ name, ...v });
+        result = { name };
+      }
     } else err = 'unknown action';
     const resp = { v: V, re: pl.nonce, ts: now, ok: !err, ...(err ? { error: err } : { result }) };
     return json({ jws: await sign(rk, resp) }, err ? 400 : 200);

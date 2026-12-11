@@ -239,8 +239,9 @@ async function wizard(m) {
       <div class="card"><label for="cd">Connection card</label><textarea id="cd" spellcheck="false"></textarea><div class="err" id="e" role="alert"></div>
       <div class="row"><button class="btn" id="b">Back</button><button class="btn primary" id="n">Connect and test</button></div></div><div id="res" aria-live="polite"></div>`;
     $("#b").onclick = () => go({ name: "wizard", step: 2 });
-    $("#n").onclick = async e => { e.target.disabled = true; $("#e").textContent = ""; $("#res").innerHTML = `<p class="sub">Testing your agent's relay...</p>`;
-      const r = await call("connect", $("#cd").value); e.target.disabled = false;
+    $("#n").onclick = async e => { e.target.disabled = true; $("#e").textContent = ""; $("#res").innerHTML = `<p class="sub" id="prog">Reaching your agent's relay...</p>`;
+      const poll = setInterval(async () => { const p = await call("selftest_progress"); if (p && p.n && $("#prog")) $("#prog").textContent = `Check ${p.i} of ${p.n}: ${p.name}`; }, 700);
+      const r = await call("connect", $("#cd").value); clearInterval(poll); e.target.disabled = false;
       $("#res").innerHTML = r.results ? `<div class="card"><ul class="checks">${r.results.map(x => `<li><span class="${x.ok ? "pass" : "fail"}">${x.ok ? "PASS" : "FAIL"}</span>${esc(x.name)}<span class="note">${esc(x.note)}</span></li>`).join("")}</ul></div>` : "";
       if (!r.ok) return $("#e").textContent = r.error; go({ name: "wizard", step: 4 }); };
   } else {
@@ -343,7 +344,7 @@ async function settings(m) {
   if ($("#upg")) $("#upg").onclick = () => go({ name: "setup" });
   $("#add").onclick = () => { if (L.length < 8) { L.push({ name: "", purpose: "", color: st.colors[L.length % st.colors.length], wake: "batched" }); redraw(); } };
   $("#sv2").onclick = async e => { e.target.disabled = true; const r = await call("lanes_save", L); e.target.disabled = false; if (!r.ok) return $("#e2").textContent = r.error; $("#e2").textContent = ""; await refresh();
-    $("#okl").textContent = !S.connected ? "Saved." : r.sent ? `Saved. ${r.sent} change${r.sent > 1 ? "s" : ""} sent to your agent; see Automation Genie > Recent requests.` : "No changes."; };
+    $("#okl").textContent = !S.connected ? "Saved." : r.sent ? `Saved. ${r.sent} change${r.sent > 1 ? "s" : ""} sent to your agent; see Automation Genie > Recent requests.` : r.applied ? `Saved. ${r.applied} change${r.applied > 1 ? "s" : ""} applied by your agent's relay.` : "No changes."; };
   $("#sv4").onclick = async () => { const r = await call("schedule_save", P.hours, P.tz); if (!r.ok) return $("#e4").textContent = r.error; $("#e4").textContent = ""; await refresh();
     $("#up").innerHTML = `<p class="ok">${r.sent ? "Saved and sent to your agent; see Automation Genie > Recent requests." : "Saved."}</p>`; };
   $("#th").value = S.theme; $("#nt").value = S.notify;

@@ -17,7 +17,7 @@ STARTERS = [
 ]
 COLORS = ["#4ADE80", "#F5A524", "#60A5FA", "#C084FC", "#FB7185", "#2DD4BF", "#E5E7EB"]
 
-KIT_LEVEL = "0.3.1"  # the kit whose Connection card says "clock"; older agents are asked for one setup-update paste
+KIT_LEVEL = "0.3.2"  # the kit whose Connection card says "kit: 0.3.2"; older agents are asked for one setup-update paste
 
 def _kit(st=None):
     """Where the agent downloads the setup kit. Settings > Advanced can point at a test copy (address + SHA-256)."""
@@ -150,15 +150,23 @@ class Api:
         if not self._connected(): self.st.set("lanes", json.dumps(clean)); return {"ok": True, "sent": 0}
         old = {l["name"]: l for l in json.loads(self.st.get("lanes", "[]"))}
         new = {l["name"]: l for l in clean}
-        sent = 0
-        for n, l in new.items():
-            if old.get(n) != l:
-                self._command("lane.set", {"name": n, "purpose": l["purpose"], "color": l["color"], "mode": commands.MODE_WORDS[l["wake"]]}, n); sent += 1
-        for n in old:
-            if n not in new: self._command("lane.remove", {"name": n}, n); sent += 1
+        changes = [("lane_set", {"name": n, "purpose": l["purpose"], "color": l["color"], "wake": l["wake"]})
+                   for n, l in new.items() if old.get(n) != l] + [("lane_remove", {"name": n}) for n in old if n not in new]
+        sent = direct = 0
+        for act, body in changes:
+            # Kit 0.3.2+: the relay applies lane changes itself, instantly and without waking the agent.
+            try: self._client.call(act, body); direct += 1; continue
+            except RelayError as e:
+                if str(e) != "unknown action": return {"ok": False, "error": f'Your agent\'s relay refused the change to "{body["name"]}": {e}'}
+            except OSError as e: return {"ok": False, "error": f"Could not reach your agent's relay: {e}"}
+            if act == "lane_set":   # older relay: ask the agent, as 0.3.1 did
+                self._command("lane.set", {"name": body["name"], "purpose": body["purpose"], "color": body["color"], "mode": commands.MODE_WORDS[body["wake"]]}, body["name"])
+            else:
+                self._command("lane.remove", {"name": body["name"]}, body["name"])
+            sent += 1
         self.st.set("lanes", json.dumps(clean))
         r = self.sync_now() if sent else {"ok": True}
-        return {"ok": True, "sent": sent, "sync": r}
+        return {"ok": True, "sent": sent, "applied": direct, "sync": r}
     def schedule_save(self, hours, tz):
         """The lane check's timing is data in the agent's LwSchedule table (kit 0.3.1), so a change is a command, not a paste."""
         r = self._set_schedule(hours, tz)
@@ -282,6 +290,9 @@ class Api:
     def agent_health(self):
         if not self._connected(): return {"ok": False, "error": "Connect to your agent first."}
         self._command("agent.health"); return {"ok": True, "sync": self.sync_now()}
+    def selftest_progress(self):
+        """Polled by the window while connect() runs, so the 12 checks never look frozen."""
+        return getattr(self, "_progress", None) or {}
     def connect(self, card_text):
         try: f = card.parse(card_text)
         except ValueError as e: return {"ok": False, "error": str(e)}
@@ -293,7 +304,9 @@ class Api:
         if h["relay_fp"] != f["relay_fp"]: return {"ok": False, "error": "The relay at that address is not the one on the card. Nothing was saved."}
         c.relay_jwk = h["relay_jwk"]
         writable = [l["name"] for l in json.loads(self.st.get("lanes", "[]")) if l["wake"] != "read_only"]
-        res = selftest.run(c, writable[0] if writable else "")
+        self._progress = {"i": 0, "n": selftest.CASES, "name": "Starting"}
+        res = selftest.run(c, writable[0] if writable else "", progress=lambda i, n, name: self._progress.update(i=i, n=n, name=name))
+        self._progress = None
         ok = all(r[1] for r in res)
         if ok:
             config.save(f["relay"], f["relay_fp"], h["relay_jwk"], int(self.st.get("monthly_cap", 3000)), int(self.st.get("interval", 300)))

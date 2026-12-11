@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <code>v0.3.1</code> test build &nbsp;.&nbsp; Windows 10/11 and Linux &nbsp;.&nbsp; Apache-2.0 &nbsp;.&nbsp; no telemetry, ever &nbsp;.&nbsp; a VCC release
+  <code>v0.3.2</code> test build &nbsp;.&nbsp; Windows 10/11 and Linux &nbsp;.&nbsp; Apache-2.0 &nbsp;.&nbsp; no telemetry, ever &nbsp;.&nbsp; a VCC release
 </p>
 
 <p align="center">
@@ -101,16 +101,16 @@ connect in your agent's own settings.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/status-light.svg">
-  <img src="docs/assets/status-dark.svg" alt="Release status for 0.3.1: pairing, instant reply on a paid plan, Automation Genie, no copy-paste after setup and the Windows installer are shipped; the Lanewire clock and Check every few hours lanes are in testing; instant reply on a Free plan is unverified; private security reports are enabled; code signing is not done yet" width="100%">
+  <img src="docs/assets/status-dark.svg" alt="Release status for 0.3.2: pairing, instant reply on paid and Free plans, Automation Genie, no copy-paste after setup and the Windows installer are shipped; the Lanewire clock, Check every few hours lanes, and lane changes and cleanup done by code are in testing; private security reports are enabled; code signing is not done yet" width="100%">
 </picture>
 
 ## Install
 
-**Windows 10/11.** Run `Lanewire-Setup-0.3.1.exe`. It installs for your user only and needs no admin rights.
+**Windows 10/11.** Run `Lanewire-Setup-0.3.2.exe`. It installs for your user only and needs no admin rights.
 Check the download first:
 
 ```
-certutil -hashfile Lanewire-Setup-0.3.1.exe SHA256
+certutil -hashfile Lanewire-Setup-0.3.2.exe SHA256
 ```
 
 The result must match `SHA256SUMS.txt` in the release package. The installer is not code-signed yet, so

@@ -16,4 +16,9 @@ def test_card_forms():
                      (f"{R} relay_fp: {A}X device_fp: {B}", "relay_fp")):
         try: card.parse(bad); raise AssertionError("accepted: " + bad)
         except ValueError as e: assert why in str(e), (why, str(e))
-if __name__ == "__main__": test_card_forms(); print("PASS card")
+def test_kit_version():
+    base = f"LANEWIRE CONNECTION CARD v1\nrelay: https://base44.app/api/apps/{'a'*24}/functions/lanewireRelay\nrelay_fp: {'A'*43}\ndevice_fp: {'B'*43}\nworkflows: instant on, clock on"
+    assert card.parse(base)["kit"] == "0.3.1"
+    assert card.parse(base + "\nkit: 0.3.2")["kit"] == "0.3.2"
+    assert card.parse(base + " kit: 0.3.2 ")["kit"] == "0.3.2"          # line breaks lost in copy
+if __name__ == "__main__": test_card_forms(); test_kit_version(); print("PASS card")

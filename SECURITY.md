@@ -2,7 +2,7 @@
 **Report privately on GitHub.** Open this repository's Security tab and choose "Report a vulnerability".
 Only the maintainer sees the report. Please don't open a public issue for a security problem.
 
-Supported versions: 0.3.1 (test build). Older test builds are not supported.
+Supported versions: 0.3.2 (test build). Older test builds are not supported.
 
 What Lanewire does:
 - No telemetry or usage analytics.

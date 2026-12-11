@@ -126,16 +126,16 @@ def checks(c):
 
 def status(c):
     rows = [("Pairing, signed lanes, 12-check self-test", "SHIPPED", c["green"]),
-            ("Instant reply (paid plan)", "SHIPPED", c["green"]),
+            ("Instant reply, paid and Free plans", "SHIPPED", c["green"]),
             ("Automation Genie: create, run, explain, fix, pause, remove", "SHIPPED", c["green"]),
             ("No copy-paste after setup", "SHIPPED", c["green"]),
             ("Windows installer, per-user, no admin", "SHIPPED", c["green"]),
             ("Lanewire clock: scheduled automations", "IN TESTING", c["gold"]),
             ("Check every few hours lanes", "IN TESTING", c["gold"]),
-            ("Instant reply on a Free plan", "UNVERIFIED", c["rose"]),
+            ("Lane changes and cleanup done by code, never the agent", "IN TESTING", c["gold"]),
             ("Private security reports on GitHub", "ENABLED", c["green"]),
             ("Code signing", "NOT YET", c["muted"])]
-    b = txt(40, 52, "RELEASE STATUS  .  0.3.1 TEST BUILD", 15, c["green"], 700, MONO, ls=3)
+    b = txt(40, 52, "RELEASE STATUS  .  0.3.2 TEST BUILD", 15, c["green"], 700, MONO, ls=3)
     for i, (name, st, col) in enumerate(rows):
         y = 76 + i * 40
         b += f'<rect x="40" y="{y}" width="1200" height="32" rx="8" fill="{c["panel"]}" stroke="{c["line"]}"/>'

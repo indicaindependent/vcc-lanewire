@@ -17,7 +17,8 @@ def parse(text: str) -> dict:
         raise ValueError("this is not a Connection card. It should contain relay, relay_fp and device_fp")
     for name, m in (("relay", relay), ("relay_fp", rfp), ("device_fp", dfp)):
         if not m: raise ValueError(f"the card is missing '{name}', or it was cut off when copied")
+    kv = re.search(r"(?:^|\s)kit\s*:\s*(\d+\.\d+\.\d+)(?![\d.])", t)
     wf = re.search(r"workflows\s*:\s*instant\s+(on|off)\s*,?\s*(scheduled|clock)\s+(on|off)", t, re.I)
     return {"relay": relay.group(1), "relay_fp": rfp.group(1), "device_fp": dfp.group(1),
             "instant": (wf.group(1).lower() == "on") if wf else None, "scheduled": (wf.group(3).lower() == "on") if wf else None,
-            "kit": ("0.3.1" if wf.group(2).lower() == "clock" else "0.3") if wf else None}
+            "kit": kv.group(1) if kv else (("0.3.1" if wf.group(2).lower() == "clock" else "0.3") if wf else None)}

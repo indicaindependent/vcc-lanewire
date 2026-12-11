@@ -49,6 +49,9 @@ Deno.serve(async (req) => {
     if (user.role !== 'admin') return Response.json({ ok: false }, { status: 403 });
     const E = base44.asServiceRole.entities, now = Date.now();
 
+    // Housekeeping is code, never the agent: background agent runs may not delete records without approval.
+    const cutoff = new Date(now - 30 * 86400000).toISOString();
+    for (const T of [E.LwInbox, E.LwOutbox]) for (const r of items(await T.filter({ created_date: { $lt: cutoff } }, 'created_date', 25, 0))) await T.delete(r.id);
     const clock = items(await E.LwClock.list('-created_date', 1000, 0));
     const lastOf = new Map<string, number>(), offers = new Map<string, number>();
     for (const c of clock) {

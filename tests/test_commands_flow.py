@@ -6,6 +6,10 @@ def test_flow():
     api = Api(pathlib.Path(tempfile.mkdtemp()))
     api.st.set("key_storage", "file")
     api._connected = lambda: True; api.sync_now = lambda: {"ok": True}
+    from lanewire.client import RelayError
+    class OldRelay:   # a 0.3.1 relay: lane actions do not exist, so the app falls back to agent commands
+        def call(self, act, body=None): raise RelayError("unknown action")
+    api._client = OldRelay()
     lanes = [{"name": "Daily brief", "purpose": "One summary", "color": "#4ADE80", "wake": "read_only"},
              {"name": "My app", "purpose": "Builds", "color": "#60A5FA", "wake": "batched"}]
     api.st.set("lanes", json.dumps(lanes))
@@ -32,6 +36,19 @@ def test_flow():
     assert any("do: lane.set" in t and "name: My app" in t and "mode: Instant reply" in t for t in texts)
     assert any("do: lane.set" in t and "name: Errands" in t for t in texts)
     r = api.lanes_save([lanes[0]]); assert r["sent"] == 2 and any("do: lane.remove" in p[2] and "name: Errands" in p[2] for p in api.st.pending())
+    # kit 0.3.2 relay: lane changes are applied by the relay's code, nothing is queued for the agent
+    class NewRelay:
+        def __init__(s): s.calls = []
+        def call(s, act, body=None): s.calls.append((act, body)); return {"name": body["name"]} if act == "lane_set" else {"removed": 1}
+    before = len(api.st.pending()); nr = NewRelay(); api._client = nr
+    r = api.lanes_save([lanes[0], dict(lanes[1], wake="read_only"), {"name": "Errands", "purpose": "Things to do", "color": "#C084FC", "wake": "batched"}])
+    assert r["ok"] and r["sent"] == 0 and r["applied"] == 2 and len(api.st.pending()) == before, r
+    assert ("lane_set", {"name": "Errands", "purpose": "Things to do", "color": "#C084FC", "wake": "batched"}) in nr.calls
+    r = api.lanes_save([lanes[0], dict(lanes[1], wake="read_only")]); assert r["applied"] == 1 and nr.calls[-1] == ("lane_remove", {"name": "Errands"}), r
+    class Refusing:
+        def call(s, act, body=None): raise RelayError("bad color")
+    api._client = Refusing(); r = api.lanes_save([lanes[0], dict(lanes[1], color="#123456")]); assert not r["ok"] and "bad color" in r["error"], r
+    api._client = OldRelay()
     # an agent on an older kit has no "Lanewire" lane: the relay refuses, and the app says how to fix it
     seq = api.st.pending()[-1][0]; api.st.mark_failed(seq, "unknown lane")
     m = re.search(r"^id: (c-[0-9a-f]{8})$", [p for p in api.st.db.execute("select text from queue where seq=?", (seq,)).fetchall()][0][0], re.M)
