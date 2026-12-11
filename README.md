@@ -171,10 +171,10 @@ contacts is badge.osintnet.uk, and only while you have the About panel open.
 
 ## A VCC release
 
-Lanewire is **VCC-002**, the second release from **VCC on discord**. VCC borrows the craft of the old release
-scene (group tags, NFOs, greets, friendly rivalry) and keeps everything else legal and open: real source, real
-licences, checksums you can verify, and claims you can test. Every release ships an NFO. This one's is in
-[`release/0.3.1/`](release/0.3.1), best viewed in an NFO viewer with a CP437 font.
+Lanewire is **VCC-002**, the second release from **VCC on discord**. Vibe coding is the new release scene, and
+VCC ships in it: real source, real licences, checksums you can verify and claims you can test, each release with
+its own NFO. The 0.3.2 NFO ships with the release, in CP437 bytes for any NFO viewer. Want to release your own
+tools under your own brand? Start with **[the VCC hub](https://github.com/indicaindependent/vcc)**.
 
 ```
 VCC // ship it again.
