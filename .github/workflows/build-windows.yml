@@ -45,7 +45,10 @@ jobs:
         working-directory: packaging/windows
         run: |
           choco install nsis -y --no-progress
-          & "C:\Program Files (x86)\NSIS\makensis.exe" Lanewire-Setup.nsi
+          $v = (Select-String -Path ..\..\app\lanewire\__init__.py -Pattern '__version__ = "([0-9.]+)"').Matches[0].Groups[1].Value
+          if (-not $v) { throw "no __version__ in app/lanewire/__init__.py" }
+          Write-Host "Installer version $v (from app/lanewire/__init__.py)"
+          & "C:\Program Files (x86)\NSIS\makensis.exe" "/DVERSION=$v" Lanewire-Setup.nsi
           Get-FileHash Lanewire-Setup-*.exe -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         with:

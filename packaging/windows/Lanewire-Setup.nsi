@@ -3,7 +3,7 @@
 Unicode true
 !define APPNAME "Lanewire"
 !ifndef VERSION
-  !define VERSION "0.3.1"
+  !error "Pass /DVERSION=<x.y.z>; the build reads it from app/lanewire/__init__.py so the two can never disagree"
 !endif
 Name "${APPNAME} ${VERSION}"
 OutFile "Lanewire-Setup-${VERSION}.exe"
