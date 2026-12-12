@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <code>v0.3.2</code> test build &nbsp;.&nbsp; Windows 10/11 and Linux &nbsp;.&nbsp; Apache-2.0 &nbsp;.&nbsp; no telemetry, ever &nbsp;.&nbsp; a VCC release
+  <code>v0.3.2</code> &nbsp;.&nbsp; Windows 10/11 and Linux &nbsp;.&nbsp; Apache-2.0 &nbsp;.&nbsp; no telemetry, ever &nbsp;.&nbsp; a VCC release
 </p>
 
 <p align="center">
   <img src="docs/screens/home.png" alt="Lanewire home screen: four lanes (Approvals, Daily brief, My app, Research) with the latest message in each, and three automations below" width="88%">
 </p>
 
-> **Status: test build, not released yet.** Everything marked shipped below has been run for real; everything
+> **Status: released 2026-12-12, unsigned.** Everything marked shipped below has been run for real; everything
 > else says so. The full line-by-line record is in [CLAIMS.md](CLAIMS.md).
 
 ## What it does
@@ -113,14 +113,16 @@ connect in your agent's own settings.
 
 ## Install
 
-**Windows 10/11.** Run `Lanewire-Setup-0.3.2.exe`. It installs for your user only and needs no admin rights.
-Check the download first:
+**Windows 10/11.** Download `Lanewire-Setup-0.3.2.exe` from the
+**[0.3.2 release](https://github.com/indicaindependent/vcc-lanewire/releases/tag/v0.3.2)** and run it. It installs for
+your user only and needs no admin rights. Check the download first:
 
 ```
 certutil -hashfile Lanewire-Setup-0.3.2.exe SHA256
 ```
 
-The result must match `SHA256SUMS.txt` in the release package. The installer is not code-signed yet, so
+The result must be `62b0c45e4c935ac490048b2dca79ab1ce787f4977b778267948f99595e88f86a`, as in `SHA256SUMS.txt` on the
+release page. The installer is not code-signed yet, so
 SmartScreen may warn. The command line, `lanewire-cli.exe`, sits in the same folder.
 
 **Linux.** From source, in this folder:
@@ -184,7 +186,7 @@ contacts is badge.osintnet.uk, and only while you have the About panel open.
 
 Lanewire is **VCC-002**, the second release from **VCC on discord**. Vibe coding is the new release scene, and
 VCC ships in it: real source, real licences, checksums you can verify and claims you can test, each release with
-its own NFO. The 0.3.2 NFO ships with the release, in CP437 bytes for any NFO viewer. Want to release your own
+its own NFO. The 0.3.2 NFO is in [`release/0.3.2/`](release/0.3.2), in CP437 bytes for any NFO viewer. Want to release your own
 tools under your own brand? Start with **[the VCC hub](https://github.com/indicaindependent/vcc)**.
 
 ```

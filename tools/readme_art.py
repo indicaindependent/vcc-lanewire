@@ -130,12 +130,12 @@ def status(c):
             ("Automation Genie: create, run, explain, fix, pause, remove", "SHIPPED", c["green"]),
             ("No copy-paste after setup", "SHIPPED", c["green"]),
             ("Windows installer, per-user, no admin", "SHIPPED", c["green"]),
-            ("Lanewire clock: scheduled automations", "IN TESTING", c["gold"]),
+            ("Lanewire clock: scheduled automations (idle checks free)", "SHIPPED", c["green"]),
             ("Check every few hours lanes", "IN TESTING", c["gold"]),
             ("Lane changes and cleanup done by code, never the agent", "IN TESTING", c["gold"]),
             ("Private security reports on GitHub", "ENABLED", c["green"]),
             ("Code signing", "NOT YET", c["muted"])]
-    b = txt(40, 52, "RELEASE STATUS  .  0.3.2 TEST BUILD", 15, c["green"], 700, MONO, ls=3)
+    b = txt(40, 52, "RELEASE STATUS  .  0.3.2", 15, c["green"], 700, MONO, ls=3)
     for i, (name, st, col) in enumerate(rows):
         y = 76 + i * 40
         b += f'<rect x="40" y="{y}" width="1200" height="32" rx="8" fill="{c["panel"]}" stroke="{c["line"]}"/>'
@@ -144,7 +144,7 @@ def status(c):
         b += f'<rect x="{1224-w}" y="{y+6}" width="{w}" height="20" rx="10" fill="{c["panel2"]}" stroke="{col}"/>'
         b += txt(1224 - w/2, y + 20, st, 11, col, 800, MONO, "middle")
     b += txt(40, 76 + len(rows) * 40 + 22, "Every line is backed by a test or a live run. Full table with evidence and limits: CLAIMS.md", 13, c["muted"], 500, MONO)
-    return svg(1280, 76 + len(rows) * 40 + 44, b, "Lanewire 0.3.1 release status", c)
+    return svg(1280, 76 + len(rows) * 40 + 44, b, "Lanewire 0.3.2 release status: pairing, instant reply on paid and Free plans, Automation Genie, no copy-paste after setup, the Windows installer and the Lanewire clock are shipped; Check every few hours lanes and code-run lane changes and cleanup are in testing; private security reports enabled; code signing not yet", c)
 
 for theme, c in T.items():
     for name, fn in (("banner", banner), ("how-it-works", how), ("lane-modes", modes), ("relay-checks", checks), ("status", status)):
