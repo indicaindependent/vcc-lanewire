@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <code>v0.3.2</code> &nbsp;.&nbsp; Windows 10/11 and Linux &nbsp;.&nbsp; Apache-2.0 &nbsp;.&nbsp; no telemetry, ever &nbsp;.&nbsp; a VCC release
+  <code>v0.3.3</code> &nbsp;.&nbsp; Windows 10/11 and Linux &nbsp;.&nbsp; Apache-2.0 &nbsp;.&nbsp; no telemetry, ever &nbsp;.&nbsp; a VCC release
 </p>
 
 <p align="center">
   <img src="docs/screens/home.png" alt="Lanewire home screen: four lanes (Approvals, Daily brief, My app, Research) with the latest message in each, and three automations below" width="88%">
 </p>
 
-> **Status: released 2026-12-12, unsigned.** Everything marked shipped below has been run for real; everything
+> **Status: 0.3.3 released 2026-12-12, unsigned.** Everything marked shipped below has been run for real; everything
 > else says so. The full line-by-line record is in [CLAIMS.md](CLAIMS.md).
 
 ## What it does
@@ -66,9 +66,11 @@ Your first automation, one plain question per screen. Pick a starter (get data f
 tell me when something changes, or your own idea), say when it should run and which lane gets the results, then
 press **Send to my agent**. Your agent builds it, runs one test that posts in your lane, and reports back.
 
-**To turn one off:** open Automation Genie and press **Pause** on its card under *Your automations*. It stops
-running and nothing is deleted; **Resume** starts it again. **Remove** deletes the automation (its lane and
-messages stay). Your agent confirms each one under *Recent requests*.
+**To turn one off:** open Automation Genie, click the **gear** on its card under *Your automations* and switch it
+to **Turned off**. It stops running and nothing is deleted; switch it back to **Running** any time. **Remove** is in
+the gear too: it deletes the automation (its lane and messages stay). Your agent confirms each change under
+*Recent requests*. If a request comes back with a **PROBLEM**, press **Help me fix**: the Genie reopens it with your
+agent's suggested fix filled in, so you check it and send it again.
 
 **On a Free plan,** your agent can only reach the internet over HTTPS, so give it web pages and APIs whose address
 starts with `https://`. A time server (NTP) or a raw database port won't work.
@@ -76,11 +78,11 @@ starts with `https://`. A time server (NTP) or a raw database port won't work.
 <table>
   <tr>
     <td width="50%"><img src="docs/screens/genie-when.png" alt="Automation Genie: choosing when an automation runs, with a repeat menu and a time picker in the user's time zone"></td>
-    <td width="50%"><img src="docs/screens/genie.png" alt="Automation Genie: a list of automations with Run now, Explain it, Fix it, Pause and Remove buttons"></td>
+    <td width="50%"><img src="docs/screens/genie.png" alt="Automation Genie: a list of automations with Run now, Explain it and Fix it buttons (screenshot from 0.3.2; 0.3.3 moves Pause and Remove into a gear on each card)"></td>
   </tr>
   <tr>
     <td><sub>Schedules come from a menu. No cron to type.</sub></td>
-    <td><sub>Run now, Explain it, Fix it, Pause and Remove: one click each.</sub></td>
+    <td><sub>Run now, Explain it, Fix it. Turning off and removing live behind the gear (0.3.3).</sub></td>
   </tr>
 </table>
 
@@ -108,17 +110,17 @@ connect in your agent's own settings.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/status-light.svg">
-  <img src="docs/assets/status-dark.svg" alt="Release status for 0.3.2: pairing, instant reply on paid and Free plans, Automation Genie, no copy-paste after setup and the Windows installer are shipped; the Lanewire clock, Check every few hours lanes, and lane changes and cleanup done by code are in testing; private security reports are enabled; code signing is not done yet" width="100%">
+  <img src="docs/assets/status-dark.svg" alt="Release status for 0.3.3: pairing, instant reply on paid and Free plans, Automation Genie, no copy-paste after setup, the Windows installer and the Lanewire clock are shipped; the gear on/off switch and Help me fix, Check every few hours lanes, and lane changes and cleanup by code are in testing; private security reports enabled; code signing not yet" width="100%">
 </picture>
 
 ## Install
 
-**Windows 10/11.** Download `Lanewire-Setup-0.3.2.exe` from the
-**[0.3.2 release](https://github.com/indicaindependent/vcc-lanewire/releases/tag/v0.3.2)** and run it. It installs for
+**Windows 10/11.** Download `Lanewire-Setup-0.3.3.exe` from the
+**[0.3.3 release](https://github.com/indicaindependent/vcc-lanewire/releases/tag/v0.3.3)** and run it. It installs for
 your user only and needs no admin rights. Check the download first:
 
 ```
-certutil -hashfile Lanewire-Setup-0.3.2.exe SHA256
+certutil -hashfile Lanewire-Setup-0.3.3.exe SHA256
 ```
 
 The result must be `62b0c45e4c935ac490048b2dca79ab1ce787f4977b778267948f99595e88f86a`, as in `SHA256SUMS.txt` on the
@@ -151,7 +153,7 @@ instant-reply workflow, the Connection card says so and the clock answers those 
 
 Measured on a Free-plan agent, 2026-12-12: the 15-minute clock checks used **no credits** while nothing was due
 (06:37 to 08:23 ET), and each scheduled run used about **0.23** credits. So an hourly automation can use most of a
-Free plan's 6 daily credits. Pause it when you're done testing.
+Free plan's 6 daily credits. Turn it off (the gear on its card) when you're done testing.
 
 ## Privacy and Base44's terms
 
@@ -186,7 +188,7 @@ contacts is badge.osintnet.uk, and only while you have the About panel open.
 
 Lanewire is **VCC-002**, the second release from **VCC on discord**. Vibe coding is the new release scene, and
 VCC ships in it: real source, real licences, checksums you can verify and claims you can test, each release with
-its own NFO. The 0.3.2 NFO is in [`release/0.3.2/`](release/0.3.2), in CP437 bytes for any NFO viewer. Want to release your own
+its own NFO. The 0.3.3 NFO is in [`release/0.3.3/`](release/0.3.3), in CP437 bytes for any NFO viewer. Want to release your own
 tools under your own brand? Start with **[the VCC hub](https://github.com/indicaindependent/vcc)**.
 
 ```
