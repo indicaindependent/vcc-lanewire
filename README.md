@@ -66,6 +66,13 @@ Your first automation, one plain question per screen. Pick a starter (get data f
 tell me when something changes, or your own idea), say when it should run and which lane gets the results, then
 press **Send to my agent**. Your agent builds it, runs one test that posts in your lane, and reports back.
 
+**To turn one off:** open Automation Genie and press **Pause** on its card under *Your automations*. It stops
+running and nothing is deleted; **Resume** starts it again. **Remove** deletes the automation (its lane and
+messages stay). Your agent confirms each one under *Recent requests*.
+
+**On a Free plan,** your agent can only reach the internet over HTTPS, so give it web pages and APIs whose address
+starts with `https://`. A time server (NTP) or a raw database port won't work.
+
 <table>
   <tr>
     <td width="50%"><img src="docs/screens/genie-when.png" alt="Automation Genie: choosing when an automation runs, with a repeat menu and a time picker in the user's time zone"></td>
@@ -139,6 +146,10 @@ time it wakes** to read or answer, the same as a chat message. That is why lanes
 reply* for things that can't wait, *Check every few hours* to batch the rest, *Updates only* when you just want
 to read. Free plans run workflows too, within their daily and monthly credits. If your agent's plan refuses the
 instant-reply workflow, the Connection card says so and the clock answers those lanes within about 25 minutes.
+
+Measured on a Free-plan agent, 2026-12-12: the 15-minute clock checks used **no credits** while nothing was due
+(06:37 to 08:23 ET), and each scheduled run used about **0.23** credits. So an hourly automation can use most of a
+Free plan's 6 daily credits. Pause it when you're done testing.
 
 ## Privacy and Base44's terms
 

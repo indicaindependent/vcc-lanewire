@@ -125,7 +125,7 @@ async function genieView(m) {
   if (G.step === 0) {
     const caps = gi.caps;
     const last = name => [...gi.commands].reverse().find(c => c.subject === name && c.do.startsWith("automation."));
-    m.innerHTML = head + (gi.automations.length ? `<h2>Your automations</h2>` + gi.automations.map((a, i) => { const lc = last(a.name);
+    m.innerHTML = head + (gi.automations.length ? `<h2>Your automations</h2><p class="sub" style="margin:0 0 10px">To turn one off, press <b>Pause</b>: it stops running and nothing is deleted, and <b>Resume</b> starts it again. <b>Remove</b> deletes the automation; its lane and messages stay. Your agent confirms each one under Recent requests.</p>` + gi.automations.map((a, i) => { const lc = last(a.name);
       return `<div class="card auto-card"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b>${statusTag(a)}</div>
         <p class="sub" style="margin:4px 0 10px">${esc(a.runs)} &middot; posts in <b>${esc(a.lane)}</b>${a.note ? ` &middot; ${esc(a.note)}` : ""}</p>
         <div class="row">${[["run", "Run now"], ["explain", "Explain it"], ["fix", "Fix it"], [a.paused ? "resume" : "pause", a.paused ? "Resume" : "Pause"], ["remove", "Remove"]].map(([k, l]) => `<button class="btn sm" data-act="${k}" data-i="${i}" ${gi.connected ? "" : "disabled"}>${l}</button>`).join("")}</div>
@@ -155,6 +155,7 @@ async function genieView(m) {
       ${r.fields.map(([k, q, ph]) => `<label for="gf_${k}">${esc(q)}</label><input id="gf_${k}" placeholder="${esc(ph)}" value="${esc(G.answers[k] || "")}">`).join("")}
       <label for="gname">Give it a short name</label><input id="gname" maxlength="60" placeholder="e.g. New orders" value="${esc(G.name || "")}">
       <p class="sub" style="margin:12px 0 0">Getting data from an app: if it's one of your Base44 apps, your agent can usually read it. For other services (Google Sheets, Gmail, Notion...), connect them in your agent's settings first. If something is missing, your agent will say exactly what to connect.</p>
+      <p class="sub" style="margin:8px 0 0"><b>On a Free plan,</b> your agent can only reach the internet over HTTPS: web pages and APIs whose address starts with https://. Anything that needs another kind of connection, such as a time server (NTP) or a raw database port, won't work. Give it an https:// address instead.</p>
       <p class="err" id="ge"></p><div class="row">${back}<button class="btn primary" id="gnext">Next</button></div></div>`;
     $("#gnext").onclick = () => { r.fields.forEach(([k]) => G.answers[k] = $("#gf_" + k).value.trim()); G.name = $("#gname").value.trim();
       if (!G.name || !G.answers.what) { $("#ge").textContent = "Fill in what you want and a short name."; return; } G.step = 3; render(); }; nav(); return;
@@ -166,13 +167,13 @@ async function genieView(m) {
     m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">When should it run?</h2>
       ${Object.entries(gi.when).map(([k, l]) => `<label class="radio"><input type="radio" name="gw" value="${k}" ${G.when === k ? "checked" : ""}> ${esc(l)}</label>`).join("")}
       <div id="gsched">${G.when === "event" ? `<label for="gev">How often should your agent check for it?</label><select id="gev">${GCHECK.map(h => `<option value="${h}" ${h === +G.spec.every ? "selected" : ""}>${h === 24 ? "once a day (9 AM)" : h === 1 ? "every hour" : `every ${h} hours`}</option>`).join("")}</select>
-        <p class="sub" style="margin:6px 0 0">Your agent can't be told the moment something changes, so it looks on this schedule and only posts when it finds a change. Each look uses about one message credit, found or not.</p>`
+        <p class="sub" style="margin:6px 0 0">Your agent can't be told the moment something changes, so it looks on this schedule and only posts when it finds a change. Each look uses message credits, found or not: about a quarter of a credit per run in our Free-plan tests.</p>`
         : `<div class="row"><div style="flex:1"><label for="gk">Repeat</label><select id="gk">${Object.entries(GKINDS).map(([k, l]) => `<option value="${k}" ${G.spec.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
         ${G.spec.kind === "weekly" ? `<div style="flex:1"><label for="gd">Day</label><select id="gd">${GDAYS.map(d => `<option ${G.spec.day === d ? "selected" : ""}>${d}</option>`).join("")}</select></div>` : ""}
         ${G.spec.kind === "hours" ? `<div style="flex:1"><label for="ge2">How many hours apart</label><select id="ge2">${GEVERY.map(h => `<option value="${h}" ${h === +G.spec.every ? "selected" : ""}>${h === 1 ? "every hour" : `every ${h} hours`}</option>`).join("")}</select></div>`
           : `<div style="flex:1"><label for="gt">Time (${esc(S.tz || "your time zone")})</label><input id="gt" type="time" value="${esc(G.spec.time || "08:00")}"></div>`}</div>`}
         <p class="sub" style="margin:6px 0 0">It runs within 15 minutes of the time you pick.</p></div>
-      <p class="sub" style="margin:10px 0 0">Each run uses your agent's message credits. A daily run is about 30 runs a month.</p>
+      <p class="sub" style="margin:10px 0 0">Each run uses your agent's message credits: about a quarter of a credit per run in our Free-plan tests. A daily run is about 30 runs a month. Every hour adds up fast: on a Free plan it can use most of the 6 daily credits.</p>
       <p class="err" id="ge"></p><div class="row">${back}<button class="btn primary" id="gnext">Next</button></div></div>`;
     m.querySelectorAll("[name=gw]").forEach(x => x.onchange = () => { readSpec(); G.when = x.value; if (G.when === "event" && !GCHECK.includes(+G.spec.every)) G.spec.every = 4; render(); });
     if ($("#gk")) $("#gk").onchange = () => { readSpec(); render(); };
@@ -191,7 +192,7 @@ async function genieView(m) {
     const c = gi.commands.find(x => x.id === G.id), a = gi.automations.find(x => x.name.toLowerCase() === (G.name || "").toLowerCase());
     const done = c && c.status !== "waiting";
     m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">${done ? (c.status === "OK" ? "Built and tested" : "Your agent hit a problem") : "Your agent is building it"}</h2>
-      ${done ? `<p class="sub">${esc(c.note || "")}</p>${a && c.status === "OK" ? `<p class="sub">${esc(a.runs)} &middot; posts in <b>${esc(a.lane)}</b>. The test run's message is in that lane.</p>` : ""}`
+      ${done ? `<p class="sub">${esc(c.note || "")}</p>${a && c.status === "OK" ? `<p class="sub">${esc(a.runs)} &middot; posts in <b>${esc(a.lane)}</b>. The test run's message is in that lane.</p><p class="sub">To turn it off later: Automation Genie, then <b>Pause</b> or <b>Remove</b> on its card under Your automations.</p>` : ""}`
         : `<p class="sub">It checks it can reach <b>${esc(G.answers.source || "the source")}</b>, builds it, runs one test that posts in <b>${esc(G.lane)}</b>, and reports back here. Usually a minute or two. You can leave this page; the result also shows under Recent requests.</p>
            <ul class="checks">${c ? cmdLine(c) : ""}</ul>`}
       <div class="row">${done ? `<button class="btn primary" id="gdone">${c.status === "OK" ? "Done" : "Back to the Genie"}</button>${a ? `<button class="btn" id="glane">Open ${esc(a.lane)}</button>` : ""}` : `<button class="btn" id="gdone">Leave it running</button>`}</div></div>`;
