@@ -1,0 +1,79 @@
+ ÛÛป   ÛÛป ÛÛÛÛÛÛป ÛÛÛÛÛÛป        ฐฑฒ  OPEN SOURCE . OPEN MINDS  ฒฑฐ
+ ÛÛบ   ÛÛบÛÛษออออผÛÛษออออผ
+ ÛÛบ   ÛÛบÛÛบ     ÛÛบ             VCC on discord presents
+ ศÛÛป ÛÛษผÛÛบ     ÛÛบ
+  ศÛÛÛÛษผ ศÛÛÛÛÛÛปศÛÛÛÛÛÛป        VCC-002 / LANEWIRE 0.3.3
+   ศอออผ   ศอออออผ ศอออออผ        Name it. Pair it. Hear it.
+ออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออ
+RELEASE ..... VCC-002 / Lanewire 0.3.3 / released 2026-12-12 ET.
+              Two-way lanes for your Base44 Superagent.
+              Windows x64 installer (32-bit NSIS setup stub, 64-bit app).
+              Licence Apache-2.0.
+              Source: github.com/indicaindependent/vcc-lanewire, tag v0.3.3,
+              commit cb6df183378c3d6b47bf01d1fa08e0f9bceccb6b
+              Build: GitHub Actions image windows-2025-vs2026 20261207.335.1,
+              run 49009295564. CPython 3.12.10 x64, PyInstaller 6.22.3, NSIS
+              from the image. Pinned in
+              packaging/windows/requirements-windows.txt. Not independently
+              rebuilt, so not called reproducible.
+              Previous release: 0.3.2, the same day.
+ออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออ
+PURPOSE ..... Name a lane per project. Your agent posts updates there, asks
+              when it needs you, and you answer in the same lane. The one
+              copy-paste is setup. After that, the Automation Genie builds
+              automations for you, and the Lanewire clock runs them on time.
+              New in 0.3.3: a gear on every automation card. Switch it to
+              Turned off and it stops, nothing deleted; Remove sits behind it
+              with a confirm step. Help me fix on any request that came back
+              with a PROBLEM reopens it with your agent's suggested fix filled
+              in. Cards now refresh their schedule from your agent's replies
+              (needs Setup > Update my agent's setup).
+              Limitation: every run that wakes your agent uses its credits.
+ออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออ
+VERIFY ...... Lanewire-Setup-0.3.3.exe  14,297,140 bytes
+              ad3aac5cf6031aa942a13264130936103ee57d5eb2779f6c386e908afcdc37ee
+              Manifest: SHA256SUMS.txt on the release page.
+              Check: certutil -hashfile Lanewire-Setup-0.3.3.exe SHA256
+              UNSIGNED, so SmartScreen may warn. A matching hash proves the file
+              is the one built, not that the publisher is trustworthy.
+              Setup kit 0.3.3: pinned at commit 0d8a0a4d, checked by SHA-256
+              b5285cfa69930a3db54712d45d174c018f25633aad363d08aa2180700c3fc9a7
+ออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออ
+INSTALL ..... Needs: Windows x64 with Edge WebView2 and a Base44 Superagent you
+              own.
+              Install: run the setup. Per-user, no admin, into
+              %LOCALAPPDATA%\Programs\Lanewire. A wizard pairs it with your
+              agent.
+              Upgrade: run it over 0.3.x. Lanes, history and pairing stay. Then
+              Setup > Update my agent's setup, one paste.
+              Turn an automation off: Automation Genie > the gear on its card >
+              Turned off (keeps it) or Remove.
+              Remove the app: Settings > Apps > Lanewire. Left behind on
+              purpose: %USERPROFILE%\.config\lanewire and the device key in
+              Windows Credential Manager under vcc002-lanewire.
+              Untested: uninstall, ARM, and this exact build on a PC. The gear
+              and Help me fix have not yet been used on a real agent.
+ออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออ
+CLAIMS ...... Measured on a Free-plan agent, 2026-12-11 and 12: setup in one
+              reply; instant reply in about a minute (0.3 credits); hourly
+              automation posted on its own at 09:01 and 10:01 ET; idle clock
+              checks cost nothing; each scheduled run about 0.23 credits.
+              In testing: the gear, Help me fix, Check every few hours lanes,
+              and lane changes and cleanup run by code. Full table: CLAIMS.md.
+ออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออ
+SECURITY .... Report privately: the repository's Security tab, "Report a
+              vulnerability". Runs as you, no admin. No telemetry. Network: your
+              own Base44 app's relay function, plus badge.osintnet.uk only while
+              About is open. Commands are signed by your computer's key and
+              limited to a fixed list; your agent treats their fields as data.
+              It asks in a lane before spending money or contacting anyone.
+              Don't put passwords, card numbers or health records in a lane.
+              Base44 may use non-Enterprise data under its terms. Not made by,
+              endorsed by or affiliated with Base44 or Wix.
+ออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออ
+THANKS ...... pywebview, pyca/cryptography, keyring, pythonnet, Python,
+              PyInstaller, NSIS and the IANA time zone database (licences in
+              NOTICE). And every tester who says one paste is one too many.
+ออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออออ
+                       no gatekeeping . no course to buy
+                              VCC // ship it again

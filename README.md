@@ -123,7 +123,7 @@ your user only and needs no admin rights. Check the download first:
 certutil -hashfile Lanewire-Setup-0.3.3.exe SHA256
 ```
 
-The result must be `62b0c45e4c935ac490048b2dca79ab1ce787f4977b778267948f99595e88f86a`, as in `SHA256SUMS.txt` on the
+The result must be `ad3aac5cf6031aa942a13264130936103ee57d5eb2779f6c386e908afcdc37ee`, as in `SHA256SUMS.txt` on the
 release page. The installer is not code-signed yet, so
 SmartScreen may warn. The command line, `lanewire-cli.exe`, sits in the same folder.
 
