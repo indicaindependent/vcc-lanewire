@@ -1,4 +1,4 @@
-# Lanewire agent kit, v0.3.2 (protocol lw1)
+# Lanewire agent kit, v0.3.3 (protocol lw1)
 You are a Base44 Superagent. Your owner installed Lanewire on their computer. It gives them labelled two-way
 "lanes" with you: you post into a lane, they answer in it. This file tells you how to install the relay that
 carries those messages, and how to use the lanes afterwards. After setup your owner never pastes prompts again:
@@ -63,7 +63,7 @@ relay: <relay address>
 relay_fp: <relay_fp from step 3>
 device_fp: <device_fp from the prompt>
 workflows: instant <on|off>, clock <on|off>
-kit: 0.3.2
+kit: 0.3.3
 ```
 The owner pastes it into the app, which then tests your relay in 12 ways. Its first message, in the first
 lane that is not read only, is the text `self-test: please ignore`. Ignore it: the clock skips it.
@@ -146,6 +146,9 @@ Commands:
 - `automation.pause` / `automation.resume` (name): add or remove the line `PAUSED` at the top of its file and, if
   it has a schedule, add one LwSchedule record with state `paused` or `active` (same lane, cron, timezone). Delete
   nothing. Never run a paused automation.
+- Results for `automation.run`, `explain`, `pause` and `resume` also carry the extra line `runs`: when it runs now,
+  in the same words as for create, read from its file. If the file and its LwSchedule records disagree, say what
+  the file says and mention the difference in `note`.
 - `automation.remove` (name): delete its file and, if it had a schedule, add one LwSchedule record with state
   `removed`. Keep its lane and messages.
 - `lane.set` and `lane.remove`: only from apps older than 0.3.2, which do not know the relay makes lane changes.

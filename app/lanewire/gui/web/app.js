@@ -98,7 +98,7 @@ async function render() {
   m.querySelectorAll(".tile[data-lane]").forEach(b => b.onclick = () => go({ name: "lane", lane: b.dataset.lane }));
   m.querySelectorAll("[data-g]").forEach(b => b.onclick = () => go({ name: "genie" }));
 }
-const statusTag = a => a.paused ? '<span class="tag">PAUSED</span>' : a.status === "OK" ? '<span class="tag okt">WORKING</span>' : '<span class="tag heads">NEEDS A FIX</span>';
+const statusTag = a => a.paused ? '<span class="tag">TURNED OFF</span>' : a.status === "OK" ? '<span class="tag okt">WORKING</span>' : '<span class="tag heads">NEEDS A FIX</span>';
 
 // ---------- Automation Genie
 // Everything goes to the agent as a command through the "Lanewire" lane. Results come back on their own.
@@ -107,11 +107,13 @@ const CMD_NAMES = { "automation.create": "Build and test", "automation.run": "Ru
   "agent.health": "Health check", "lane.set": "Lane change", "lane.remove": "Remove lane", "lane.teach": "Teach a lane" };
 const waitText = c => c.age < 120 ? "sent, your agent is on it" : c.age < 1200 ? `waiting ${Math.round(c.age / 60)} min` :
   "no answer yet: your agent may be out of credits, or answers at its next scheduled check";
+const fixable = c => c.status === "PROBLEM" && (c.do === "automation.create" ? !!c.request : ["automation.run", "automation.fix", "automation.explain"].includes(c.do));
 function cmdLine(c) {
   const st = c.status === "waiting" ? `<span class="tag">WAITING</span>` : c.status === "OK" ? `<span class="tag okt">DONE</span>` : `<span class="tag heads">PROBLEM</span>`;
-  return `<li>${st}<b>${esc(CMD_NAMES[c.do] || c.do)}</b>${c.subject ? ` &middot; ${esc(c.subject)}` : ""}<span class="note">${esc(c.status === "waiting" ? waitText(c) : c.note || "")}</span></li>`;
+  return `<li>${st}<b>${esc(CMD_NAMES[c.do] || c.do)}</b>${c.subject ? ` &middot; ${esc(c.subject)}` : ""}<span class="note">${esc(c.status === "waiting" ? waitText(c) : c.note || "")}</span>${fixable(c) ? `<button class="btn sm" data-hf="${esc(c.id)}">Help me fix</button>` : ""}</li>`;
 }
-let G = { step: 0 }, gTimer = null;
+const GEAR = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+let G = { step: 0 }, gTimer = null, gOpen = null, gConfirm = null;
 function gPoll() { clearTimeout(gTimer); gTimer = setTimeout(async () => { if (view.name !== "genie") return; await call("sync_now"); render(); }, 20000); }
 async function genieView(m) {
   const gi = await call("genie_info"), lanes = S.lanes;
@@ -125,10 +127,18 @@ async function genieView(m) {
   if (G.step === 0) {
     const caps = gi.caps;
     const last = name => [...gi.commands].reverse().find(c => c.subject === name && c.do.startsWith("automation."));
-    m.innerHTML = head + (gi.automations.length ? `<h2>Your automations</h2><p class="sub" style="margin:0 0 10px">To turn one off, press <b>Pause</b>: it stops running and nothing is deleted, and <b>Resume</b> starts it again. <b>Remove</b> deletes the automation; its lane and messages stay. Your agent confirms each one under Recent requests.</p>` + gi.automations.map((a, i) => { const lc = last(a.name);
-      return `<div class="card auto-card"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b>${statusTag(a)}</div>
+    m.innerHTML = head + (gi.automations.length ? `<h2>Your automations</h2><p class="sub" style="margin:0 0 10px">To turn one off, click the gear on its card and switch it to <b>Turned off</b>: it stops running and nothing is deleted. Switch it back to <b>Running</b> any time. <b>Remove</b> is in the gear too: it deletes the automation, and its lane and messages stay. Your agent confirms each change under Recent requests.</p>` + gi.automations.map((a, i) => { const lc = last(a.name);
+      const open = gOpen === a.name, pend = lc && lc.status === "waiting" && ["automation.pause", "automation.resume", "automation.remove"].includes(lc.do);
+      return `<div class="card auto-card"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b><span class="row" style="gap:8px">${statusTag(a)}<button class="btn sm gear" data-gear="${i}" aria-expanded="${open}" aria-label="Settings for ${esc(a.name)}" title="Turn on or off, or remove">${GEAR}</button></span></div>
         <p class="sub" style="margin:4px 0 10px">${esc(a.runs)} &middot; posts in <b>${esc(a.lane)}</b>${a.note ? ` &middot; ${esc(a.note)}` : ""}</p>
-        <div class="row">${[["run", "Run now"], ["explain", "Explain it"], ["fix", "Fix it"], [a.paused ? "resume" : "pause", a.paused ? "Resume" : "Pause"], ["remove", "Remove"]].map(([k, l]) => `<button class="btn sm" data-act="${k}" data-i="${i}" ${gi.connected ? "" : "disabled"}>${l}</button>`).join("")}</div>
+        ${open ? `<div class="gearpanel">
+          <div class="row" style="justify-content:space-between"><span><b>${a.paused ? "Turned off" : "Running"}</b><span class="sub" style="margin:0"> &middot; ${a.paused ? "it won't run until you switch it back on" : "it runs on its schedule"}</span></span>
+          <button class="switch" role="switch" aria-checked="${!a.paused}" aria-label="Run ${esc(a.name)}" data-act="${a.paused ? "resume" : "pause"}" data-i="${i}" ${gi.connected && !pend ? "" : "disabled"}><span></span></button></div>
+          ${pend ? `<p class="sub" style="margin:8px 0 0">Waiting for your agent to confirm. Usually a minute or two.</p>` : ""}
+          ${gConfirm === a.name ? `<div class="card ask" style="margin:10px 0 0"><b>Remove "${esc(a.name)}"?</b><p class="sub" style="margin:4px 0 8px">This deletes the automation. Its lane and messages stay.</p><div class="row"><button class="btn sm danger" data-act="remove" data-i="${i}" ${gi.connected && !pend ? "" : "disabled"}>Yes, remove it</button><button class="btn sm" data-noremove="1">Cancel</button></div></div>`
+            : `<div class="row" style="margin-top:10px"><button class="btn sm" data-askremove="${i}" ${gi.connected && !pend ? "" : "disabled"}>Remove this automation</button></div>`}
+        </div>` : ""}
+        <div class="row">${[["run", "Run now"], ["explain", "Explain it"], ["fix", "Fix it"]].map(([k, l]) => `<button class="btn sm" data-act="${k}" data-i="${i}" ${gi.connected ? "" : "disabled"}>${l}</button>`).join("")}</div>
         ${lc ? `<ul class="checks" style="margin-top:10px">${cmdLine(lc)}</ul>` : ""}<p class="err" id="ga${i}"></p></div>`; }).join("") : "")
       + `<div class="card"><h2 style="margin-top:0">${gi.automations.length ? "Add another" : "Start your first automation"}</h2>
         <p class="sub" style="margin-bottom:12px">Takes about two minutes. Building and testing it uses a few of your agent's message credits, and so does each run.</p>
@@ -139,9 +149,18 @@ async function genieView(m) {
       ${gi.commands.length ? `<div class="card"><h2 style="margin-top:0">Recent requests to your agent</h2><ul class="checks">${[...gi.commands].reverse().slice(0, 8).map(cmdLine).join("")}</ul></div>` : ""}`;
     $("#gstart").onclick = () => { G = { step: 1, answers: {} }; render(); };
     $("#gcaps").onclick = async () => { const r = await call("genie_caps"); if (!r.ok) return $("#gcerr").textContent = r.error; render(); };
+    m.querySelectorAll("[data-gear]").forEach(b => b.onclick = () => { const n = gi.automations[+b.dataset.gear].name; gOpen = gOpen === n ? null : n; gConfirm = null; render(); });
+    m.querySelectorAll("[data-askremove]").forEach(b => b.onclick = () => { gConfirm = gi.automations[+b.dataset.askremove].name; render(); });
+    m.querySelectorAll("[data-noremove]").forEach(b => b.onclick = () => { gConfirm = null; render(); });
     m.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => { const a = gi.automations[+b.dataset.i], k = b.dataset.act;
-      if (k === "remove" && !confirm(`Ask your agent to remove "${a.name}"? Its lane and messages stay.`)) return;
-      b.disabled = true; const r = await call("genie_action", k, a.name); if (!r.ok) { $("#ga" + b.dataset.i).textContent = r.error; b.disabled = false; return; } render(); });
+      b.disabled = true; const r = await call("genie_action", k, a.name); if (!r.ok) { $("#ga" + b.dataset.i).textContent = r.error; b.disabled = false; return; }
+      if (k === "remove") { gOpen = null; } gConfirm = null; render(); });
+    m.querySelectorAll("[data-hf]").forEach(b => b.onclick = async () => { const c = gi.commands.find(x => x.id === b.dataset.hf); if (!c) return;
+      if (c.do === "automation.create") { const q = c.request;
+        G = { step: 2, recipe: q.recipe, answers: { ...q.answers, what: `${q.answers.what || ""} Fix from the last try: ${c.note || ""}`.trim() }, name: q.name, when: q.when, spec: { ...q.spec }, lane: q.lane, fixNote: c.note || "" };
+        render(); return; }
+      if (!gi.automations.some(x => x.name === c.subject)) { b.textContent = "Not on this computer"; b.disabled = true; return; }
+      b.disabled = true; const r = await call("genie_action", "fix", c.subject); if (!r.ok) { b.textContent = r.error; return; } render(); });
     return;
   }
   const back = `<button class="btn" id="gback">Back</button>`, nav = () => { $("#gback") && ($("#gback").onclick = () => { G.step--; render(); }); };
@@ -151,7 +170,7 @@ async function genieView(m) {
   }
   const r = gi.recipes[G.recipe];
   if (G.step === 2) {
-    m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">${esc(r.title)}</h2>
+    m.innerHTML = head + `${G.fixNote ? `<div class="card ask"><b>Fixing a request that hit a problem.</b><p class="sub" style="margin:4px 0 0">Your agent said: ${esc(G.fixNote)}</p><p class="sub" style="margin:4px 0 0">Its suggestion is added to "what you want" below. Change anything you like (for example the address it reads from), then press Next. Your choices for when it runs and where results land are kept.</p></div>` : ""}<div class="card"><h2 style="margin-top:0">${esc(r.title)}</h2>
       ${r.fields.map(([k, q, ph]) => `<label for="gf_${k}">${esc(q)}</label><input id="gf_${k}" placeholder="${esc(ph)}" value="${esc(G.answers[k] || "")}">`).join("")}
       <label for="gname">Give it a short name</label><input id="gname" maxlength="60" placeholder="e.g. New orders" value="${esc(G.name || "")}">
       <p class="sub" style="margin:12px 0 0">Getting data from an app: if it's one of your Base44 apps, your agent can usually read it. For other services (Google Sheets, Gmail, Notion...), connect them in your agent's settings first. If something is missing, your agent will say exactly what to connect.</p>
@@ -192,7 +211,7 @@ async function genieView(m) {
     const c = gi.commands.find(x => x.id === G.id), a = gi.automations.find(x => x.name.toLowerCase() === (G.name || "").toLowerCase());
     const done = c && c.status !== "waiting";
     m.innerHTML = head + `<div class="card"><h2 style="margin-top:0">${done ? (c.status === "OK" ? "Built and tested" : "Your agent hit a problem") : "Your agent is building it"}</h2>
-      ${done ? `<p class="sub">${esc(c.note || "")}</p>${a && c.status === "OK" ? `<p class="sub">${esc(a.runs)} &middot; posts in <b>${esc(a.lane)}</b>. The test run's message is in that lane.</p><p class="sub">To turn it off later: Automation Genie, then <b>Pause</b> or <b>Remove</b> on its card under Your automations.</p>` : ""}`
+      ${done ? `<p class="sub">${esc(c.note || "")}</p>${a && c.status === "OK" ? `<p class="sub">${esc(a.runs)} &middot; posts in <b>${esc(a.lane)}</b>. The test run's message is in that lane.</p><p class="sub">To turn it off later: Automation Genie, then the gear on its card under Your automations.</p>` : ""}`
         : `<p class="sub">It checks it can reach <b>${esc(G.answers.source || "the source")}</b>, builds it, runs one test that posts in <b>${esc(G.lane)}</b>, and reports back here. Usually a minute or two. You can leave this page; the result also shows under Recent requests.</p>
            <ul class="checks">${c ? cmdLine(c) : ""}</ul>`}
       <div class="row">${done ? `<button class="btn primary" id="gdone">${c.status === "OK" ? "Done" : "Back to the Genie"}</button>${a ? `<button class="btn" id="glane">Open ${esc(a.lane)}</button>` : ""}` : `<button class="btn" id="gdone">Leave it running</button>`}</div></div>`;

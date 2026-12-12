@@ -123,3 +123,15 @@ dialog::backdrop{background:rgba(4,7,10,.72)}
 .badge{display:block;background:none;border:1px solid var(--line);border-radius:12px;padding:0;cursor:pointer;overflow:hidden;line-height:0;width:100%}
 .badge img{width:100%;height:auto}.badge:hover{border-color:var(--line2)}
 .about h2{font-size:20px;color:var(--text);letter-spacing:-.01em;text-transform:none}
+
+/* 0.3.3: gear panel and on/off switch on automation cards */
+.btn.gear{padding:4px 6px;line-height:0}
+.gearpanel{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 10px}
+.switch{position:relative;width:44px;height:24px;border-radius:12px;border:1px solid var(--line);background:var(--line);cursor:pointer;padding:0;flex:none}
+.switch span{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--text)}
+.switch[aria-checked="true"]{background:var(--accent);border-color:var(--accent)}
+.switch[aria-checked="true"] span{left:22px;background:var(--bg)}
+.switch:disabled{opacity:.5;cursor:default}
+.switch:focus-visible,.btn.gear:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.danger{border-color:var(--rose);color:var(--rose)}
+.checks li .btn.sm{margin-left:8px}

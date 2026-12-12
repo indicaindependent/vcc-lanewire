@@ -29,6 +29,18 @@ def test_flow():
     agent_posts("o3", f"LANEWIRE RESULT v1\nid: {pid}\ndo: automation.pause\nstatus: OK\nnote: paused")
     assert api.genie_info()["automations"][0]["paused"] is True
     api.genie_info(); assert api.genie_info()["automations"][0]["paused"] is True   # idempotent
+    # 0.3.3: Help me fix keeps the original Genie request on this computer, never in the command text
+    c0 = next(c for c in api.genie_info()["commands"] if c["id"] == cid)
+    assert c0["request"]["answers"]["source"] == "my agent" and c0["request"]["lane"] == "Daily brief" and c0["request"]["spec"]["time"] == "10:00", c0
+    # 0.3.3: a resume result that carries `runs` refreshes the card's schedule text; one without it leaves it alone
+    r = api.genie_action("resume", "Diagnostics"); rid = r["id"]
+    agent_posts("o4", f"LANEWIRE RESULT v1\nid: {rid}\ndo: automation.resume\nstatus: OK\nruns: every day at 10:00 (America/New_York)\nnote: resumed")
+    a0 = api.genie_info()["automations"][0]; assert a0["paused"] is False and a0["runs"] == "every day at 10:00 (America/New_York)", a0
+    r = api.genie_action("explain", "Diagnostics"); eid = r["id"]
+    agent_posts("o5", f"LANEWIRE RESULT v1\nid: {eid}\ndo: automation.explain\nstatus: OK\nnote: it checks the relay")
+    assert api.genie_info()["automations"][0]["runs"] == "every day at 10:00 (America/New_York)"
+    r = api.genie_action("pause", "Diagnostics"); pid = r["id"]
+    agent_posts("o6", f"LANEWIRE RESULT v1\nid: {pid}\ndo: automation.pause\nstatus: OK\nnote: paused again")
     # lane changes become commands; nothing to paste
     r = api.lanes_save([lanes[0], dict(lanes[1], wake="wake_now"), {"name": "Errands", "purpose": "Things to do", "color": "#C084FC", "wake": "batched"}])
     assert r["ok"] and r["sent"] == 2, r

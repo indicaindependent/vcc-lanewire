@@ -17,7 +17,7 @@ STARTERS = [
 ]
 COLORS = ["#4ADE80", "#F5A524", "#60A5FA", "#C084FC", "#FB7185", "#2DD4BF", "#E5E7EB"]
 
-KIT_LEVEL = "0.3.2"  # the kit whose Connection card says "kit: 0.3.2"; older agents are asked for one setup-update paste
+KIT_LEVEL = "0.3.3"  # the kit whose Connection card says "kit: 0.3.3"; older agents are asked for one setup-update paste
 
 def _kit(st=None):
     """Where the agent downloads the setup kit. Settings > Advanced can point at a test copy (address + SHA-256)."""
@@ -194,10 +194,12 @@ class Api:
     # ---- commands through the system lane (no copy-paste after setup)
     def _cmds(self): return json.loads(self.st.get("cmds", "[]"))
     def _save_cmds(self, c): self.st.set("cmds", json.dumps(c[-60:]))
-    def _command(self, do, fields=None, subject="", made=None):
+    def _command(self, do, fields=None, subject="", made=None, request=None):
         cid, text = made if made else commands.make(do, fields or {})
         self.st.enqueue(SYSTEM_LANE, text, None)
-        c = self._cmds(); c.append({"id": cid, "do": do, "subject": subject, "sent": int(time.time()), "status": "waiting", "note": ""}); self._save_cmds(c)
+        c = self._cmds(); rec = {"id": cid, "do": do, "subject": subject, "sent": int(time.time()), "status": "waiting", "note": ""}
+        if request: rec["request"] = request  # kept on this computer only, so "Help me fix" can refill the Genie
+        c.append(rec); self._save_cmds(c)
         return cid
     def _process_results(self):
         """Reads result cards the agent posted in the system lane and applies them. Safe to run repeatedly."""
@@ -227,6 +229,9 @@ class Api:
             elif do == "automation.run":
                 for x in autos:
                     if x["name"] == mine["subject"]: x["status"], x["note"] = r["status"], r.get("note", "")[:200]
+            if do in ("automation.run", "automation.explain", "automation.pause", "automation.resume") and r.get("runs"):
+                for x in autos:  # 0.3.3 kits report the current schedule, so a card never shows a stale one
+                    if x["name"] == mine["subject"]: x["runs"] = r["runs"][:120]
             elif do == "agent.capabilities":
                 sv = (r.get("schedules") or r.get("workflows") or "unknown").lower()
                 self.st.set("caps", json.dumps({"schedules": "yes" if sv.startswith("y") else "no" if sv.startswith("n") else "unknown",
@@ -267,7 +272,9 @@ class Api:
         tz = self.st.get("tz", "") or _local_tz() or "America/New_York"
         try: made = genie.create(name, recipe, answers or {}, when, spec if isinstance(spec, dict) else {}, lane, tz)
         except (ValueError, TypeError) as e: return {"ok": False, "error": str(e) or "Pick when it should run."}
-        cid = self._command("automation.create", subject=str(name).strip()[:60], made=made)
+        req = {"name": str(name).strip()[:60], "recipe": recipe, "answers": answers or {}, "when": when,
+               "spec": spec if isinstance(spec, dict) else {}, "lane": lane}
+        cid = self._command("automation.create", subject=req["name"], made=made, request=req)
         return {"ok": True, "id": cid, "sync": self.sync_now()}
     def genie_action(self, kind, name):
         if not self._connected(): return {"ok": False, "error": "Connect to your agent first."}
